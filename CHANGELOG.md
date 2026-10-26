@@ -4,6 +4,13 @@ Notable changes to KlipRun Desktop are recorded here. Versions use [Semantic Ver
 
 ## [Unreleased]
 
+## [0.0.35] - 2026-10-26
+
+### Fixed
+
+- Keep provider names, statuses, periods, and percentages in the bottom Usage strip white in dark themes and black in light themes for clear contrast; retain colored limit bars.
+- Expose Codex, OpenCode, Claude Code, and shell terminals as focused text areas to macOS Accessibility so dictation tools such as MacWhisper can recognize them and insert text through the terminal's paste handling.
+
 ## [0.0.34] - 2026-10-23
 
 ### Added
