@@ -40,7 +40,7 @@ use **Kanban** in this toolbar to return to the board.
 
 Requires **Apple Silicon and macOS 13+**.
 
-1. Download `KlipRun-0.0.34-macos-arm64.zip` from the [latest release](https://github.com/klipbn/kliprun_desktop/releases/latest).
+1. Download `KlipRun-0.0.35-macos-arm64.zip` from the [latest release](https://github.com/klipbn/kliprun_desktop/releases/latest).
 2. Unzip and move `KlipRun.app` to **Applications**. Quit KlipRun before replacing an older version.
 3. Open the app. If macOS blocks it, use **System Settings → Privacy & Security → Open Anyway**. The build is locally signed and not notarized.
 
@@ -90,6 +90,8 @@ When terminal tabs overflow, scroll over the tab strip with the mouse wheel to m
 
 **Settings → Terminal** has a separate terminal theme with a live preview. Keep **Follow app theme** or choose Graphite, Midnight, Ember, Dusk, Daybreak, Paper, Dracula, Nord, Solarized Dark or Solarized Light. The palette, font size and scrolling speeds apply immediately to every open terminal and persist across restarts. Embedded terminals clear the launcher's `NO_COLOR` flag so opening KlipRun from an automation tool does not disable agent colors. Agents can override palette colors in their own interface. **Reset terminal settings** restores following the app theme.
 
+Embedded terminals expose a focused text area to macOS Accessibility so dictation tools such as MacWhisper can recognize the input. Click inside the terminal before dictating. Text inserted through Accessibility goes to the shell or agent as a paste, respecting bracketed paste; terminal output remains read-only.
+
 **Settings → Notifications → Klopik skins** selects Default, Robot, Astronaut, Knight, Wizard or Explorer for popup notifications independently of Office. Each session keeps a stable character variant within the set. The choice saves automatically and updates an open popup immediately; **Show preview** lets you try it. Reduce Motion disables character animation.
 
 **Mouse wheel** controls traditional wheel notches; **Smooth scrolling** independently controls trackpads and Magic Mouse. Both settings apply to local history, application mouse reporting and alternate-screen arrow-key scrolling. Generated input stays rate-limited so fast gestures cannot flood an agent with keystrokes.
@@ -101,6 +103,8 @@ The compact **Hermes integrations** card in Agents refreshes status every ten se
 **Usage** combines live subscription limits with recorded local token history. Choose Today, Last 7 days, Last 30 days, or All time and filter history by agent. Compare token totals, model calls, input cache share, and tokens per call; explore token categories, daily/monthly trends, leading models/projects, and the five most token-intensive tasks with their subagents. Charts and breakdowns open filtered Statistics; task rows open the existing statistics detail. Provider cards show plan, every limit window, remaining allowance, freshness, and resets independently of the history period. Cached/expired reports and partial or unavailable history stay marked. The layout follows the available pane width when the terminal dock is open.
 
 **Settings → Usage** chooses which subscription providers appear in Usage and in the lower-right status bar. Toggle OpenAI · OpenCode, OpenAI · Codex, Claude Code, Z.ai and Kimi independently, and use the up/down arrows to set their display order. Changes apply immediately and survive reloads and app restarts. Disabled providers receive no automatic or manual limit checks; selecting none hides the status-strip limits and stops those checks. Reordering only changes presentation. Token-history charts inside Usage and all Statistics data continue to include every provider/model. **Enable all**, **Disable all** and **Reset order** make it easy to adjust the selection.
+
+Provider names, statuses, periods, and percentages in the lower-right strip use white text in dark themes and black text in light themes. Limit bars retain their status colors.
 
 Normal Claude subscription checks reuse a successful report for five minutes; other providers use one minute. HTTP 429 pauses upstream checks for 5, 10, 20, then 30 minutes on repeated failures, or longer when the provider's `Retry-After` requires it. Refresh respects that pause, and Usage shows when retry becomes available. Existing balances stay marked as cached. Token-history charts read local records and do not call the provider's model or usage API.
 

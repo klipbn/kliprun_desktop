@@ -10,7 +10,7 @@ final class TerminalSession: NSObject, ObservableObject, Identifiable, LocalProc
     let directory: String
     let resumeSessionID: String?
     private let onExit: (Int) -> Void
-    let view = LocalProcessTerminalView(frame: .zero)
+    let view = AccessibleTerminalView(frame: .zero)
     @Published var title: String
     private var titleState: TerminalTitle
     @Published var isRunning = true
