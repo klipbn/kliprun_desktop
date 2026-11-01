@@ -20,6 +20,9 @@ final class TerminalSession: NSObject, ObservableObject, Identifiable, LocalProc
     private(set) var hasCodexSessionTitle = false
     private var appliedTheme = ""
     var reportedCodexObservation: String?
+    /// Latest `OSC 7501` run state from a Codex TUI; approvals are visible only here.
+    @Published private(set) var codexRunState: CodexRunState?
+    private var codexRunStateObservation: TerminalOscObservation?
     var pid: Int32 { view.process?.shellPid ?? 0 }
 
     convenience init?(id: Int, source: String, directory: String, resumeSessionID: String? = nil, agentSettings: AgentSettings = AgentSettings(), preferences: AppPreferences = AppPreferences(), onExit: @escaping (Int) -> Void = { _ in }) {
@@ -34,7 +37,7 @@ final class TerminalSession: NSObject, ObservableObject, Identifiable, LocalProc
         self.explicitSessionID = resumeSessionID
         self.sessionID = resumeSessionID
         self.onExit = onExit
-        let initialTitle = "\(source == "codex" ? "Codex" : source == "opencode" ? "OpenCode" : source == "claude" ? "Claude Code" : "Terminal") · \((directory as NSString).lastPathComponent)"
+        let initialTitle = "\(source == "codex" ? "Codex" : source == "opencode" ? "OpenCode" : source == "opencode2" ? "OpenCode 2" : source == "claude" ? "Claude Code" : "Terminal") · \((directory as NSString).lastPathComponent)"
         title = initialTitle
         titleState = TerminalTitle(automatic: initialTitle)
         super.init()
@@ -42,8 +45,23 @@ final class TerminalSession: NSObject, ObservableObject, Identifiable, LocalProc
         applyPreferences(preferences)
         view.minimumContrastRatio = 4.5
         view.processDelegate = self
+        if source == "codex" { observeCodexRunState() }
         view.startProcess(executable: "/bin/zsh", args: launch.arguments,
                           environment: launch.environment.map { "\($0.key)=\($0.value)" }, currentDirectory: directory)
+    }
+
+    private func observeCodexRunState() {
+        codexRunStateObservation = view.observeOscEvents { [weak self] event in
+            guard event.code == CodexRunState.oscCode, let payload = String(bytes: event.payload, encoding: .utf8),
+                  let state = CodexRunState.parse(payload, at: Date().timeIntervalSince1970 * 1000) else { return }
+            // The main queue keeps the parser's order of consecutive states.
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.applyCodexRunState(state) } }
+        }
+    }
+
+    func applyCodexRunState(_ state: CodexRunState) {
+        guard isRunning, (codexRunState?.since ?? 0) <= state.since else { return }
+        codexRunState = state
     }
 
     func updateSessionLink(observed: Set<String>) {
@@ -87,6 +105,8 @@ final class TerminalSession: NSObject, ObservableObject, Identifiable, LocalProc
     func hostCurrentDirectoryUpdate(source: TerminalView, directory: String?) {}
     func processTerminated(source: TerminalView, exitCode: Int32?) {
         isRunning = false
+        codexRunState = nil
+        codexRunStateObservation?.cancel(); codexRunStateObservation = nil
         onExit(id)
     }
     func processFailedToStart(source: TerminalView, error: LocalProcessError) {

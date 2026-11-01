@@ -23,6 +23,9 @@ import { createAgentAdapter, ownedProcessAlive, recoverAgentResult } from './wor
 import { prepareWorkspace, inspectWorkspace, publishWorkflow, validateOutputFiles } from './workflow/git';
 import { registerWorkflowRoutes } from './workflow/routes';
 import { VisibleAgents } from './workflow/visible';
+import { OpenCode2Adapter } from './opencode2/adapter';
+import { connectOpenCode2 } from './opencode2/client';
+import { scanOpenCode2TuiCwds } from './opencode2/liveness';
 
 function resolvePort(args: string[]): number {
   const flagIndex = args.indexOf("--port");
@@ -57,7 +60,8 @@ app.use("*", async (c, next) => {
 });
 
 const statistics = new StatsService();
-const service = new BoardService({ observe: observation => statistics.observe(observation) });
+const openCode2 = new OpenCode2Adapter({ connect: () => connectOpenCode2(), liveDirectories: () => scanOpenCode2TuiCwds() });
+const service = new BoardService({ openCode2, observe: observation => statistics.observe(observation) });
 const watcher = new Watcher(undefined, undefined, () => [...service.codex.watchPaths(), ...service.claude.watchPaths()]);
 
 registerHealthRoute(app, service);
@@ -90,6 +94,7 @@ watcher.on("change", (event: CombinedEvent) => {
   service.invalidate();
 });
 
+openCode2.start(() => watcher.emit("change", { source: "opencode2" } satisfies CombinedEvent));
 watcher.start();
 service.start();
 

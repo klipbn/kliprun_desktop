@@ -3104,9 +3104,15 @@ open class TerminalView: NSView, NSUserInterfaceValidations, TerminalDelegate {
         guard let scalar = isControlSpace ? UnicodeScalar(0x20) : reportedScalar else {
             return nil
         }
-        let baseScalar = String(scalar).lowercased().unicodeScalars.first ?? scalar
+        let layoutScalar = String(scalar).lowercased().unicodeScalars.first ?? scalar
+        let baseLayout = kittyBaseLayoutKey(from: event)
+        let baseScalar = isControlSpace ? layoutScalar
+            : KittyControlShortcut.reportedKey(layoutKey: layoutScalar, baseLayoutKey: baseLayout, control: hasControl)
         let shiftedScalar: UnicodeScalar?
-        if event.modifierFlags.contains(.shift) && !isControlSpace {
+        if baseScalar != layoutScalar {
+            // The Control shortcut now names the US-layout key; keep its shifted form consistent.
+            shiftedScalar = event.modifierFlags.contains(.shift) ? String(baseScalar).uppercased().unicodeScalars.first : nil
+        } else if event.modifierFlags.contains(.shift) && !isControlSpace {
             if hasControl {
                 shiftedScalar = event.characters(byApplyingModifiers: [.shift])?.unicodeScalars.first
                     ?? event.characters?.unicodeScalars.first
@@ -3116,7 +3122,6 @@ open class TerminalView: NSView, NSUserInterfaceValidations, TerminalDelegate {
         } else {
             shiftedScalar = nil
         }
-        let baseLayout = kittyBaseLayoutKey(from: event)
         let baseLayoutKey = baseLayout == baseScalar ? nil : baseLayout
         let modifiers = kittyModifiers(from: event, includeOption: optionIsMeta(for: event))
         return KittyKeyEvent(key: .unicode(baseScalar.value),

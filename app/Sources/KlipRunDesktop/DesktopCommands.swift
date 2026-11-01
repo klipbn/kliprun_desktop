@@ -14,6 +14,7 @@ struct DesktopCommands: Commands {
         }
         CommandGroup(replacing: .newItem) {
             Button("New OpenCode Session…") { store.launch(source: "opencode") }.keyboardShortcut("o", modifiers: [.command, .shift]).disabled(menu.blocked)
+            Button("New OpenCode 2 Session…") { store.launch(source: "opencode2") }.disabled(menu.blocked)
             Button("New Codex Session…") { store.launch(source: "codex") }.keyboardShortcut("c", modifiers: [.command, .shift]).disabled(menu.blocked)
             Button("New Claude Code Session…") { store.launch(source: "claude") }.keyboardShortcut("a", modifiers: [.command, .shift]).disabled(menu.blocked)
             Button("New Terminal…") { store.chooseNewTerminal() }.keyboardShortcut("t", modifiers: .command).disabled(menu.blocked)

@@ -1,7 +1,9 @@
 import Foundation
 
 public struct AgentSettings: Equatable {
-    public static let sources = ["opencode", "codex", "claude"]
+    public static let sources = ["opencode", "opencode2", "codex", "claude"]
+    /// The OpenCode 2 TUI rejects `--model` ("Unrecognized flag"), so it has no Model setting.
+    public static func supportsModel(source: String) -> Bool { source != "opencode2" }
     public var model: String
     public var cliPath: String
     public var arguments: String
@@ -27,7 +29,7 @@ public struct AgentSettings: Equatable {
 
     public static func workflowJSON(_ settings: [String: AgentSettings]) -> Data? {
         var payload: [String: [String: Any]] = [:]
-        for source in sources {
+        for source in ["opencode", "codex", "claude"] {
             let value = settings[source] ?? AgentSettings()
             guard value.validationMessage == nil, let arguments = value.parsedArguments else { return nil }
             payload[source] = ["cliPath": value.cliPath, "model": value.model, "arguments": arguments]

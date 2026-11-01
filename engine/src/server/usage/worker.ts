@@ -1,17 +1,36 @@
 import { Database } from "bun:sqlite";
 import { existsSync } from "node:fs";
-import type { RecentSessionsQuery, StatsFilters, UsageInterval, UsageObservation } from "@shared/usage";
+import { OpenCode } from "@opencode/client";
+import type { RecentSessionsQuery, StatsFilters, UsageImportStatus, UsageInterval, UsageObservation } from "@shared/usage";
 import { buildDashboard, buildSessionDetail, rankSessions } from "./aggregate";
 import { UsageImporter } from "./importer";
 import { UsageStore } from "./store";
 import type { StatsOptions } from "./service";
+import { OpenCode2UsageImporter } from "../opencode2/usageImporter";
+import { connectOpenCode2 } from "../opencode2/client";
 
 const scope = globalThis as unknown as { onmessage: (event: { data: { id?: number; op: string; data: unknown } }) => void; postMessage: (data: unknown) => void };
 let store: UsageStore | null = null;
 let importer: UsageImporter | null = null;
+let openCode2Importer: OpenCode2UsageImporter | null = null;
 let importRun: Promise<unknown> | null = null;
+let openCode2ImportRun: Promise<unknown> | null = null;
 let timer: Timer | null = null;
+let openCode2Timer: Timer | null = null;
 let closing = false;
+
+function removeSource(source: UsageImportStatus["source"]): void {
+  if (!store) return;
+  const current = store.getCheckpoint("sources") as UsageImportStatus[] | null ?? [];
+  if (current.some(status => status.source === source)) store.setCheckpoint("sources", current.filter(status => status.source !== source));
+}
+function saveSources(update: UsageImportStatus | UsageImportStatus[]): void {
+  if (!store) return;
+  const current = store.getCheckpoint("sources") as UsageImportStatus[] | null ?? [];
+  const sources = new Map(current.map(status => [status.source, status]));
+  for (const status of Array.isArray(update) ? update : [update]) sources.set(status.source, status);
+  store.setCheckpoint("sources", [...sources.values()]);
+}
 async function importHistory(path: string): Promise<void> {
   if (!existsSync(path)) return;
   const db = new Database(path, { readonly: true });
@@ -29,9 +48,15 @@ async function importHistory(path: string): Promise<void> {
 }
 function refresh(): void {
   if (!importer || closing) return;
-  importRun = importer.runOnce().then(status => store?.setCheckpoint("sources", status)).catch(() => {
+  importRun = importer.runOnce().then(saveSources).catch(() => {
     // Source errors are normally reported individually by the importer.
   }).finally(() => { if (!closing) timer = setTimeout(refresh, 30000); });
+}
+function refreshOpenCode2(): void {
+  if (!openCode2Importer || closing) return;
+  openCode2ImportRun = openCode2Importer.runOnce().then(status => { if (openCode2Importer?.discovered) saveSources(status); }).catch(() => {
+    // OpenCode 2 failures remain isolated from the local history importers.
+  }).finally(() => { if (!closing) openCode2Timer = setTimeout(refreshOpenCode2, 30000); });
 }
 scope.onmessage = event => {
   const { id, op, data } = event.data;
@@ -41,17 +66,25 @@ scope.onmessage = event => {
       const options = data as StatsOptions;
       store = new UsageStore(options.path);
       await importHistory(options.historyPath);
-      importer = new UsageImporter({ opencodePath: options.opencodePath, codexHome: options.codexHome, claudeHome: options.claudeHome, onProgress: status => store?.setCheckpoint("sources", status) }, store);
-      store.setCheckpoint("sources", importer.status);
-      refresh(); reply(true); return;
+      importer = new UsageImporter({ opencodePath: options.opencodePath, codexHome: options.codexHome, claudeHome: options.claudeHome, onProgress: saveSources }, store);
+      saveSources(importer.status);
+      const connect = () => options.openCode2URL ? Promise.resolve(OpenCode.make({ baseUrl: options.openCode2URL })) : connectOpenCode2();
+      openCode2Importer = new OpenCode2UsageImporter({ connect, onProgress: saveSources }, store);
+      // Without a V2 service ever seen, OpenCode 2 is simply not installed: no status, no warning.
+      if (openCode2Importer.discovered) saveSources(openCode2Importer.status); else removeSource("opencode2");
+      refresh();
+      refreshOpenCode2();
+      reply(true); return;
     }
     if (!store) throw new Error("Statistics index not initialized");
     if (op === "observe") { store.observe(data as UsageObservation); return; }
     if (op === "close") {
       closing = true;
       if (timer) clearTimeout(timer);
+      if (openCode2Timer) clearTimeout(openCode2Timer);
       importer?.stop();
-      await importRun;
+      openCode2Importer?.stop();
+      await Promise.all([importRun, openCode2ImportRun]);
       store.close(); store = null; reply(true); return;
     }
     const request = data as { filters: StatsFilters; sessionId: string; sessionIds: string[]; sort: string; page: number; limit: number; recent: RecentSessionsQuery };

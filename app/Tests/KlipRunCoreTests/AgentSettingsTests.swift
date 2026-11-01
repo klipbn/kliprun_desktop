@@ -47,7 +47,7 @@ import Testing
     let settings = AgentSettings(model: "model's name", cliPath: "~/agent's CLI", arguments: #"--label "two words" --literal '$(echo expanded)' --empty ''"#)
     for source in AgentSettings.sources {
         for resumed in [false, true] {
-            let session = resumed ? source == "opencode" ? "ses_demo" : "\(source):\(id)" : nil
+            let session = resumed ? source == "opencode" ? "ses_demo" : source == "opencode2" ? "opencode2:ses_demo" : "\(source):\(id)" : nil
             let launch = try #require(AgentLaunch.make(source: source, home: directory.path, inherited: ["ZDOTDIR": directory.path], sessionID: session, settings: settings, isExecutable: { _ in true }))
             let child = Process(), output = Pipe()
             child.executableURL = URL(fileURLWithPath: "/bin/zsh"); child.arguments = launch.arguments
@@ -58,7 +58,8 @@ import Testing
             let values = String(decoding: data, as: UTF8.self).split(separator: "\0", omittingEmptySubsequences: false).dropLast().map(String.init)
             var expected = source == "codex" ? ["-c", "tui.terminal_title=[\"session-id\"]"] : []
             if resumed { expected += source == "codex" ? ["resume", id] : source == "claude" ? ["--resume", id] : ["--session", "ses_demo"] }
-            expected += ["--model", "model's name", "--label", "two words", "--literal", "$(echo expanded)", "--empty", ""]
+            // OpenCode 2 rejects --model, so a stored model must never reach its command line.
+            expected += (source == "opencode2" ? [] : ["--model", "model's name"]) + ["--label", "two words", "--literal", "$(echo expanded)", "--empty", ""]
             #expect(values == expected)
         }
     }

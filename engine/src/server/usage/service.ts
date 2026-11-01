@@ -9,7 +9,7 @@ import { defaultHistoryPath } from "../history";
 import { parseStatsFilters } from "./time";
 import { parseRecentSessionsQuery } from "./recent";
 
-export interface StatsOptions { path: string; historyPath: string; opencodePath: string; codexHome: string; claudeHome: string }
+export interface StatsOptions { path: string; historyPath: string; opencodePath: string; codexHome: string; claudeHome: string; openCode2URL?: string }
 /** All history parsing and aggregation stays off the board's server thread. */
 export class StatsService {
   private worker!: Worker;
@@ -98,7 +98,7 @@ export function registerStatsRoutes(app: Hono, service: StatsService): void {
   app.get("/api/stats/office-usage", async c => {
     const requested = new URL(c.req.url).searchParams.getAll("session");
     if (!requested.length || requested.length > 50 || requested.some(id =>
-      !/^ses_[a-zA-Z0-9_-]+$/.test(id) && !/^(?:codex|claude):[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id))) {
+      !/^ses_[a-zA-Z0-9_-]+$/.test(id) && !/^opencode2:ses_[a-zA-Z0-9_-]+$/.test(id) && !/^(?:codex|claude):[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id))) {
       return c.json({ error: "invalid office sessions" }, 400);
     }
     try {
@@ -124,7 +124,7 @@ export function registerStatsRoutes(app: Hono, service: StatsService): void {
   });
   app.get("/api/stats/session/:id", async c => {
     const id = c.req.param("id");
-    if (!/^ses_[a-zA-Z0-9_-]+$/.test(id) && !/^(?:codex|claude):[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)) return c.json({ error: "invalid session id" }, 400);
+    if (!/^ses_[a-zA-Z0-9_-]+$/.test(id) && !/^opencode2:ses_[a-zA-Z0-9_-]+$/.test(id) && !/^(?:codex|claude):[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)) return c.json({ error: "invalid session id" }, 400);
     let filters: StatsFilters;
     try { filters = parseStatsFilters(new URL(c.req.url)); } catch { return c.json({ error: "invalid statistics filters" }, 400); }
     try { c.header("Cache-Control", "no-store"); return c.json(await service.query("detail", filters, { sessionId: id })); }

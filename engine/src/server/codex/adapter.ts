@@ -8,6 +8,21 @@ import { RolloutReader, type RolloutState } from "./rollout";
 import { codexHermesHome, readHermesStatuses, type HermesStatus } from "./hermes";
 import { codexHome, CodexStorage, isTuiThread, type CodexThread } from "./storage";
 
+/** Run state the Codex TUI announced to its KlipRun terminal (OSC 7501). */
+export interface CodexTerminalRunState {
+  state: "working" | "blocked" | "idle";
+  /** What blocks the turn, e.g. "permission" for an approval prompt. */
+  kind: string | null;
+  /** Milliseconds since 1970 when the terminal received the state. */
+  since: number;
+}
+
+/**
+ * The journal may record the pending tool call a moment after the terminal shows its
+ * approval prompt. Only clearly newer journal activity supersedes a blocked terminal.
+ */
+const BLOCKED_JOURNAL_TOLERANCE_MS = 2_000;
+
 export class CodexAdapter {
   private readonly storage: CodexStorage;
   private processes: CliProcess[] = [];
@@ -17,6 +32,7 @@ export class CodexAdapter {
   private statuses = new Map<string, Pick<RolloutState, "column" | "since" | "turnId">>();
   private choices = new Map<string, string>();
   private observations = new Map<string, string | null>();
+  private runStates = new Map<string, CodexTerminalRunState>();
   private links: TerminalLink[] = [];
   private currentCards: CardPayload[] = [];
   diagnostics: string[] = [];
@@ -28,6 +44,7 @@ export class CodexAdapter {
       if (!processes.some(p => p.pid === previous.pid && p.startedAt === previous.startedAt && p.cwd === previous.cwd)) {
         this.choices.delete(previous.pid);
         this.observations.delete(previous.pid);
+        this.runStates.delete(previous.pid);
       }
     }
     this.processes = processes;
@@ -41,9 +58,11 @@ export class CodexAdapter {
     return this.processes.map(p => ({ pid: Number(p.pid), generation: p.startedAt ?? "" }));
   }
 
-  observeTerminalSession(pid: number, prefix: string | null, generation: string): boolean {
+  observeTerminalSession(pid: number, prefix: string | null, generation: string, runState: CodexTerminalRunState | null = null): boolean {
     const process = this.processes.find(p => Number(p.pid) === pid && p.startedAt === generation);
     if (!process) return false;
+    // The run state belongs to the terminal process, whichever chat it currently shows.
+    if (runState && (this.runStates.get(process.pid)?.since ?? 0) <= runState.since) this.runStates.set(process.pid, runState);
     try {
       const row = prefix === null ? null : this.storage.threadWithPrefix(prefix);
       // Never retain the previous chat while a new title is unresolved or ambiguous.
@@ -112,7 +131,11 @@ export class CodexAdapter {
     for (const id of this.readers.keys()) if (!this.threads.has(id)) { this.readers.delete(id); this.statuses.delete(id); }
     const threads = [...this.threads.values()];
     const hermes = readHermesStatuses(this.hermesHome, threads, now);
-    const cards = new Map(threads.map(row => [row.id, this.card(row, now, hermes.get(row.id))]));
+    const terminalPids = new Map(this.links.map(link => [link.session_id, String(link.pid)]));
+    const cards = new Map(threads.map(row => {
+      const pid = terminalPids.get(`codex:${row.id}`);
+      return [row.id, this.card(row, now, hermes.get(row.id), pid === undefined ? undefined : this.runStates.get(pid))];
+    }));
     this.currentCards = [...cards.values()];
     for (const row of threads) {
       const child = cards.get(row.id)!;
@@ -155,7 +178,7 @@ export class CodexAdapter {
       terminal: { pid: Number(process.pid), generation: process.startedAt ?? "", session_id: null, candidates: [] } };
   }
 
-  private card(row: CodexThread, now: number, hermes?: HermesStatus): CardPayload {
+  private card(row: CodexThread, now: number, hermes?: HermesStatus, terminal?: CodexTerminalRunState): CardPayload {
     let reader = this.readers.get(row.id);
     if (!reader) { reader = new RolloutReader(); this.readers.set(row.id, reader); }
     let state: RolloutState | undefined;
@@ -173,6 +196,13 @@ export class CodexAdapter {
         : state.column === "running" && previous?.column !== "attention" ? state.since : hermes.updatedAt;
       state = { ...state, column, stage: column === "attention" ? "Waiting for input" : "Working", since,
         finishedAt: null, reason: null };
+    }
+    // Approval prompts never reach the journal; the linked terminal's OSC 7501 state is exact evidence.
+    if (state && terminal?.state === "blocked" && state.turnActive !== false &&
+      state.lastEventAt <= terminal.since + BLOCKED_JOURNAL_TOLERANCE_MS) {
+      const permission = terminal.kind === "permission";
+      state = { ...state, column: "attention", stage: permission ? "Waiting for permission" : "Waiting for input",
+        since: terminal.since, finishedAt: null, reason: permission ? "Codex is waiting for approval in its terminal." : null };
     }
     if (state) this.statuses.set(row.id, { column: state.column, since: state.since, turnId: state.turnId });
     else this.statuses.delete(row.id);
@@ -221,5 +251,5 @@ export class CodexAdapter {
     return provider ? scrub(`${provider}/${card.model_ref}`) : card.model_ref;
   }
 
-  close(): void { this.storage.close(); this.threads.clear(); this.readers.clear(); this.statuses.clear(); this.candidates = []; this.choices.clear(); this.observations.clear(); this.links = []; this.currentCards = []; }
+  close(): void { this.storage.close(); this.threads.clear(); this.readers.clear(); this.statuses.clear(); this.candidates = []; this.choices.clear(); this.observations.clear(); this.runStates.clear(); this.links = []; this.currentCards = []; }
 }

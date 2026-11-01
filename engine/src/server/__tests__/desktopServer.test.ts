@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { availableLoopbackPort } from "../desktopPort";
 
-const packagedRoot = join(process.cwd(), "../dist/KlipRun.app/Contents/Resources/engine");
+const packagedApp = process.env.KLIPRUN_TEST_APP_BUNDLE ?? join(process.cwd(), "../dist/KlipRun.app");
+const packagedRoot = join(packagedApp, "Contents/Resources/engine");
 const variants = [{ name: "source", root: process.cwd(), binary: process.execPath }];
 if (existsSync(packagedRoot)) variants.push({ name: "packaged", root: packagedRoot, binary: join(packagedRoot, "../../MacOS/bun") });
 
@@ -15,7 +16,7 @@ for (const { name, root, binary } of variants) test(`${name} desktop server requ
     cwd: root,
     env: { ...process.env, KLIPRUN_DESKTOP_TOKEN: "testtoken", KLIPRUN_BUN_HOME: home,
       KLIPRUN_BUN_DB: join(home, "missing.db"), KLIPRUN_BUN_CODEX_HOME: join(home, "missing-codex"),
-      KLIPRUN_BUN_CLAUDE_HOME: join(home, "missing-claude"),
+      KLIPRUN_BUN_CLAUDE_HOME: join(home, "missing-claude"), XDG_STATE_HOME: join(home, "state"),
       CODEX_HERMES_BASE_DIR: join(home, "missing-hermes") },
     stdout: "pipe", stderr: "pipe",
   });
@@ -40,6 +41,16 @@ for (const { name, root, binary } of variants) test(`${name} desktop server requ
     const board = await fetch(url, { headers: { Authorization: "Bearer testtoken" } });
     expect(board.status).toBe(200);
     expect((await board.json() as { columns: unknown }).columns).toBeDefined();
+    let openCode2Diagnostics: unknown;
+    for (let attempt = 0; attempt < 30; attempt++) {
+      const health = await fetch(`http://127.0.0.1:${port}/api/health`, { headers: { Authorization: "Bearer testtoken" } });
+      expect(health.status).toBe(200);
+      const healthPayload = await health.json() as { opencode2_diagnostics?: string[] };
+      openCode2Diagnostics = healthPayload.opencode2_diagnostics;
+      if (Array.isArray(openCode2Diagnostics) && openCode2Diagnostics.length) break;
+      await Bun.sleep(50);
+    }
+    expect(openCode2Diagnostics).toContain("OpenCode 2 service is not running");
     const links = await fetch(`http://127.0.0.1:${port}/api/terminal-links`, { headers: { Authorization: "Bearer testtoken" } });
     expect(links.status).toBe(200);
     const stats = await fetch(`http://127.0.0.1:${port}/api/stats?from=1&to=2&timezone=UTC&period=custom`, { headers: { Authorization: "Bearer testtoken" } });

@@ -9,5 +9,6 @@ import Testing
     #expect(value["codex"]?["cliPath"] as? String == "/tmp/custom codex")
     #expect(value["codex"]?["arguments"] as? [String] == ["-c", "model_reasoning_effort=high"])
     #expect(value["codex"]?["model"] as? String == "custom-model")
+    #expect(Set(value.keys) == ["opencode", "codex", "claude"])
     #expect(AgentSettings.workflowJSON(["codex": AgentSettings(arguments: "'unfinished")]) == nil)
 }

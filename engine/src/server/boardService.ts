@@ -11,12 +11,14 @@ import { openTuiSessions, type TuiLiveness } from "./liveness";
 import { querySession } from "./storage/queries";
 import { repositoryOf } from "./vcs";
 import { sessionMrLinks } from "./mergeRequests";
-import { CodexAdapter } from "./codex/adapter";
+import { CodexAdapter, type CodexTerminalRunState } from "./codex/adapter";
 import { scanCodexCli, type CliProcess } from "./codex/liveness";
 import type { UsageObservation } from "@shared/usage";
 import { exactTerminalLinks, type TerminalLink } from "./terminalLinks";
 import { ClaudeAdapter } from "./claude/adapter";
 import { scanClaudeCli, type ClaudeProcess } from "./claude/liveness";
+import type { OpenCode2Adapter } from "./opencode2/adapter";
+import { scrub } from "./security";
 
 type BoardEngine = Pick<Engine, "rebuild" | "board" | "setTuiLiveness" | "sessionDirectory" | "detail"> & {
   historyCards(): Array<HistoryCard & Partial<{ title: string; parent_id: string | null; agent: string | null; model: string | null }>>;
@@ -60,6 +62,7 @@ export class BoardService {
   readonly history: StatusHistoryStore;
   readonly codex: CodexAdapter;
   readonly claude: ClaudeAdapter;
+  readonly openCode2?: OpenCode2Adapter;
   private cache: BoardCacheEntry | null = null;
   private runningOrder: string[] = [];
   private building = false;
@@ -70,18 +73,22 @@ export class BoardService {
   private stopped = false;
   private codexScanError: string | null = null;
   private claudeScanError: string | null = null;
+  private openCode2ScanError: string | null = null;
+  /** OpenCode 2 snapshot revision included in the last board build. */
+  private builtOpenCode2Revision: number | undefined;
   readonly startedAt = Date.now();
   private readonly observe?: (observation: UsageObservation) => void;
   private readonly scanLiveness: () => Promise<TuiLiveness>;
   private readonly scanCodex: () => Promise<CliProcess[]>;
   private readonly scanClaude: () => Promise<ClaudeProcess[]>;
 
-  constructor(options: { engine?: BoardEngine; history?: StatusHistoryStore; codex?: CodexAdapter; claude?: ClaudeAdapter; observe?: (observation: UsageObservation) => void;
+  constructor(options: { engine?: BoardEngine; history?: StatusHistoryStore; codex?: CodexAdapter; claude?: ClaudeAdapter; openCode2?: OpenCode2Adapter; observe?: (observation: UsageObservation) => void;
     scanLiveness?: () => Promise<TuiLiveness>; scanCodex?: () => Promise<CliProcess[]>; scanClaude?: () => Promise<ClaudeProcess[]> } = {}) {
     this.engine = options.engine ?? new Engine();
     this.history = options.history ?? new StatusHistoryStore();
     this.codex = options.codex ?? new CodexAdapter();
     this.claude = options.claude ?? new ClaudeAdapter();
+    this.openCode2 = options.openCode2;
     this.observe = options.observe;
     this.scanLiveness = options.scanLiveness ?? openTuiSessions;
     this.scanCodex = options.scanCodex ?? scanCodexCli;
@@ -107,12 +114,25 @@ export class BoardService {
     this.history.close();
     this.codex.close();
     this.claude.close();
+    this.openCode2?.close();
   }
 
   private async refreshLiveness(): Promise<void> {
     if (this.scanning || this.stopped) return;
     this.scanning = true;
     try {
+      const openCode2Refresh = this.openCode2 ? Promise.resolve().then(() => this.openCode2!.refresh()) : Promise.resolve();
+      const previousOpenCode2Error = this.openCode2ScanError;
+      void openCode2Refresh.then(() => { this.openCode2ScanError = null; }).catch(error => {
+        this.openCode2ScanError = scrub(error instanceof Error ? error.message : String(error));
+      }).finally(() => {
+        if (this.stopped || !this.openCode2) return;
+        // The periodic build below already samples the board; rebuild again only for a new V2 snapshot.
+        if (this.openCode2.revision !== undefined && this.openCode2.revision === this.builtOpenCode2Revision
+          && this.openCode2ScanError === previousOpenCode2Error) return;
+        this.cache = null;
+        this.buildBoard(Date.now());
+      });
       const [openCode, codex, claude] = await Promise.allSettled([this.scanLiveness(), this.scanCodex(), this.scanClaude()]);
       if (this.stopped) return;
       if (codex.status === "fulfilled") {
@@ -168,6 +188,10 @@ export class BoardService {
     return [...(this.claudeScanError ? [this.claudeScanError] : []), ...this.claude.diagnostics];
   }
 
+  openCode2Diagnostics(): string[] {
+    return [...(this.openCode2ScanError ? [this.openCode2ScanError] : []), ...this.openCode2?.diagnostics ?? []];
+  }
+
   terminalLinks(): TerminalLink[] {
     const board = this.getBoard().data;
     const visible = new Set<string>();
@@ -188,9 +212,9 @@ export class BoardService {
     return this.codex.terminals();
   }
 
-  observeCodexTerminalSession(pid: number, prefix: string | null, generation: string): boolean {
+  observeCodexTerminalSession(pid: number, prefix: string | null, generation: string, runState: CodexTerminalRunState | null = null): boolean {
     this.getBoard();
-    const resolved = this.codex.observeTerminalSession(pid, prefix, generation);
+    const resolved = this.codex.observeTerminalSession(pid, prefix, generation, runState);
     this.invalidate();
     return resolved;
   }
@@ -214,22 +238,26 @@ export class BoardService {
   private buildBoard(now: number): void {
     if (this.building) return;
     this.building = true;
+    this.builtOpenCode2Revision = this.openCode2?.revision;
     try {
       try { this.engine.rebuild(now); } catch (error) {
         console.warn("[board] OpenCode rebuild failed:", error instanceof Error ? error.message : error);
       }
       const codex = this.codex.cards(now);
       const claude = this.claude.cards(now);
+      const openCode2 = this.openCode2?.cards(now) ?? [];
       const codexSessions = this.codex.historyCards();
       const claudeSessions = this.claude.historyCards();
+      const openCode2Sessions = this.openCode2?.historyCards() ?? [];
       const openCodeHistory = this.engine.historyCards();
-      const intervals = this.history.record([...openCodeHistory, ...[...codexSessions, ...claudeSessions].map(card => ({ sessionId: card.session_id, directory: card.directory, column: card.column }))], now);
+      const intervals = this.history.record([...openCodeHistory, ...[...codexSessions, ...claudeSessions, ...openCode2Sessions].map(card => ({ sessionId: card.session_id, directory: card.directory, column: card.column }))], now);
       this.observe?.({ at: now, intervals, cards: [
         ...openCodeHistory.map(card => ({ session_id: card.sessionId, source: "opencode" as const, parent_id: card.parent_id ?? null, title: card.title ?? "Session", directory: card.directory, agent: card.agent ?? null, model: card.model ?? null })),
         ...codexSessions.map(card => ({ session_id: card.session_id, source: "codex" as const, parent_id: card.parent_id, title: card.title, directory: card.directory, agent: card.agent?.name ?? null, model: this.codex.usageModel(card) })),
         ...claudeSessions.map(card => ({ session_id: card.session_id, source: "claude" as const, parent_id: card.parent_id, title: card.title, directory: card.directory, agent: card.agent?.name ?? null, model: card.model_ref })),
+        ...openCode2Sessions.map(card => ({ session_id: card.session_id, source: "opencode2" as const, parent_id: card.parent_id, title: card.title, directory: card.directory, agent: card.agent?.name ?? null, model: card.model_ref })),
       ] });
-      const data = combineBoard(this.engine.board(now), [...codex, ...claude], now);
+      const data = combineBoard(this.engine.board(now), [...codex, ...claude, ...openCode2], now);
       const running = data.columns.running.cards;
       const present = new Set(running.map(card => card.session_id));
       this.runningOrder = this.runningOrder.filter(id => present.has(id));
@@ -245,6 +273,14 @@ export class BoardService {
     } finally {
       this.building = false;
     }
+  }
+
+  async getOpenCode2SessionDetail(sessionId: string): Promise<SessionDetailPayload> {
+    this.getBoard();
+    if (!this.openCode2) return { source: "opencode2", session_id: sessionId, title: "", directory: "", branch: null,
+      repository_url: null, mrs: [], messages: [], models: [], kanban_history: [], exists: false };
+    const detail = await this.openCode2.detail(sessionId);
+    return { ...detail, kanban_history: this.history.get(sessionId, Date.now()) };
   }
 
   getSessionDetail(sessionId: string): SessionDetailPayload {

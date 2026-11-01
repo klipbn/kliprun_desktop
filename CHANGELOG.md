@@ -4,6 +4,23 @@ Notable changes to KlipRun Desktop are recorded here. Versions use [Semantic Ver
 
 ## [Unreleased]
 
+## [0.0.36] - 2026-11-01
+
+### Added
+
+- Add OpenCode 2 as an independent agent source through the OpenCode 2.2.5 HTTP API: Kanban and Office cards, session details, searchable Sessions history, Usage and Statistics filters, **New OpenCode 2** launch and resume, and separate CLI path and launch arguments in Settings → Agents. KlipRun connects only to an already running OpenCode 2 background service and never starts, stops, or replaces it.
+- Restore idle OpenCode 2 cards for open V2 terminals after KlipRun restarts, nest helper sessions under their parents, remove completed cards when their last V2 terminal closes, and include context-compaction usage and costs.
+- Show sessions migrated from OpenCode into OpenCode 2 once in Sessions, and count their messages once in Statistics.
+- Show Codex approval prompts from embedded terminals: the linked card moves to Attention (“Waiting for permission”) with a notification while Codex waits, and returns to Running after the prompt is answered. KlipRun reads the run state the Codex TUI announces to its terminal (`OSC 7501`), because approvals never reach the Codex journal.
+
+### Fixed
+
+- Make Ctrl+V image paste and other Control shortcuts work in Codex on non-Latin keyboard layouts. With the kitty keyboard protocol, the embedded terminal now reports the US-layout key for Control shortcuts instead of the layout character (for example “м” on Russian), which Codex ignored.
+- Keep confirmed OpenCode 2 terminals out of the OpenCode directory fallback, identifying them from their actual executable rather than the engine's minimal PATH.
+- Show no OpenCode 2 history warning in Statistics and Usage on machines where its service has never run.
+- Keep the expanded toolbar on two rows at medium window widths.
+- Make repeated packaged builds restore missing engine dependencies and replace the read-only bundled Bun binary reliably.
+
 ## [0.0.35] - 2026-10-26
 
 ### Fixed

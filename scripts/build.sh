@@ -17,10 +17,8 @@ cd "$project_dir/app"
 swift build -c release --disable-sandbox -debug-info-format none -Xswiftc -load-plugin-library \
   -Xswiftc "$testing_plugin"
 
-if [[ ! -d "$project_dir/engine/node_modules/hono" ]]; then
-  cd "$project_dir/engine"
-  bun install --frozen-lockfile
-fi
+cd "$project_dir/engine"
+bun install --frozen-lockfile
 cd "$project_dir/engine/src/client"
 if [[ ! -d node_modules/react ]]; then bun install --frozen-lockfile; fi
 bun run build
@@ -37,13 +35,17 @@ for size in 16 32 128 256 512; do
   sips -z "$double" "$double" "$icon_source" --out "$iconset/icon_${size}x${size}@2x.png" >/dev/null
 done
 iconutil -c icns "$iconset" -o "$app_dir/Contents/Resources/KlipRun.icns"
+rm -f "$app_dir/Contents/MacOS/bun"
 cp "${KLIPRUN_BUN_BINARY:-$(command -v bun)}" "$app_dir/Contents/MacOS/bun"
 rm -rf "$app_dir/Contents/Resources/bin"
 cp -R "$project_dir/engine/src/server" "$project_dir/engine/src/shared" "$app_dir/Contents/Resources/engine/src/"
 rm -rf "$app_dir/Contents/Resources/engine/src/client"
 mkdir -p "$app_dir/Contents/Resources/engine/src/client"
 cp -R "$project_dir/engine/src/client/dist" "$app_dir/Contents/Resources/engine/src/client/"
-cp -R "$project_dir/engine/node_modules/hono" "$app_dir/Contents/Resources/engine/node_modules/"
+cp -R "$project_dir/engine/node_modules/hono" "$project_dir/engine/node_modules/effect" "$app_dir/Contents/Resources/engine/node_modules/"
+mkdir -p "$app_dir/Contents/Resources/engine/node_modules/@opencode" "$app_dir/Contents/Resources/engine/node_modules/@standard-schema"
+cp -R "$project_dir/engine/node_modules/@opencode/client" "$project_dir/engine/node_modules/@opencode/protocol" "$project_dir/engine/node_modules/@opencode/schema" "$app_dir/Contents/Resources/engine/node_modules/@opencode/"
+cp -R "$project_dir/engine/node_modules/@standard-schema/spec" "$app_dir/Contents/Resources/engine/node_modules/@standard-schema/"
 cp "$project_dir/engine/tsconfig.json" "$project_dir/engine/package.json" "$app_dir/Contents/Resources/engine/"
 cp "$project_dir/engine/LICENSE" "$app_dir/Contents/Resources/KlipRun-LICENSE"
 cp "$project_dir/vendor/SwiftTerm/LICENSE" "$app_dir/Contents/Resources/SwiftTerm-LICENSE"

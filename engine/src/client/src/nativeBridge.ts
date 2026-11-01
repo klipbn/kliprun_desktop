@@ -17,7 +17,7 @@ export function notifyWorkflowAction(request: Record<string, string>, host: Nati
   host.webkit?.messageHandlers?.workflowAction?.postMessage(request);
 }
 
-export type DesktopAction = "new-opencode" | "new-codex" | "new-claude" | "show-terminal" | "open-iterm" | "settings" | "check-updates" | "open-repository" | "toggle-toolbar-labels";
+export type DesktopAction = "new-opencode" | "new-opencode2" | "new-codex" | "new-claude" | "show-terminal" | "open-iterm" | "settings" | "check-updates" | "open-repository" | "toggle-toolbar-labels";
 
 type GitRepositoryHost = NativeBridgeHost & { kliprunGitRepository?: unknown; localStorage?: { getItem(key: string): string | null; setItem(key: string, value: string): void } };
 function validRepositoryDirectory(value: unknown): value is string {

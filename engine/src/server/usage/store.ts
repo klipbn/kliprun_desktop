@@ -6,6 +6,25 @@ import type { UsageDataset } from "./aggregate";
 import { scrub } from "../security";
 import { buildSessionCatalog } from "./catalog";
 
+function sessionSource(sessionId: string): UsageSession["source"] {
+  if (sessionId.startsWith("opencode2:")) return "opencode2";
+  if (sessionId.startsWith("codex:")) return "codex";
+  if (sessionId.startsWith("claude:")) return "claude";
+  return "opencode";
+}
+
+/**
+ * OpenCode 2 migrates V1 sessions with their original IDs, so `ses_X` and
+ * `opencode2:ses_X` can describe one task. Session lists show one copy: the
+ * more recently updated one, or the original V1 row when neither has changed.
+ */
+const NOT_SHADOWED_TWIN = `NOT EXISTS (SELECT 1 FROM usage_sessions AS twin
+  WHERE json_extract(twin.data,'$.parent_id') IS NULL AND json_extract(twin.data,'$.directory') != ''
+  AND ((usage_sessions.id LIKE 'opencode2:%' AND twin.id = substr(usage_sessions.id, 11)
+      AND json_extract(twin.data,'$.updated_at') >= json_extract(usage_sessions.data,'$.updated_at'))
+    OR (twin.id = 'opencode2:' || usage_sessions.id
+      AND json_extract(twin.data,'$.updated_at') > json_extract(usage_sessions.data,'$.updated_at'))))`;
+
 /** KlipRun-owned derived metadata only. No prompts, response text or tool output. */
 export class UsageStore {
   private db: Database;
@@ -43,7 +62,7 @@ export class UsageStore {
   }
   recentSessions(query: RecentSessionsQuery = {}): RecentSessionsPayload {
     const roots = "json_extract(data,'$.parent_id') IS NULL AND json_extract(data,'$.directory') != ''";
-    const conditions = [roots], values: Array<string | number> = [];
+    const conditions = [roots, NOT_SHADOWED_TWIN], values: Array<string | number> = [];
     if (query.source) { conditions.push("json_extract(data,'$.source') = ?"); values.push(query.source); }
     if (query.project) { conditions.push("json_extract(data,'$.directory') = ?"); values.push(query.project); }
     if (query.after) { conditions.push("json_extract(data,'$.updated_at') >= ?"); values.push(query.after); }
@@ -76,7 +95,7 @@ export class UsageStore {
     })();
   }
   sessionCatalog() {
-    const sessions = this.db.query<{ data: string }, []>("SELECT data FROM usage_sessions WHERE json_extract(data,'$.parent_id') IS NULL").all().map(r => JSON.parse(r.data) as UsageSession);
+    const sessions = this.db.query<{ data: string }, []>(`SELECT data FROM usage_sessions WHERE json_extract(data,'$.parent_id') IS NULL AND ${NOT_SHADOWED_TWIN}`).all().map(r => JSON.parse(r.data) as UsageSession);
     const intervals = this.db.query<{ data: string }, []>("SELECT data FROM usage_intervals").all().map(r => JSON.parse(r.data) as UsageInterval);
     const attributions = this.db.query<{ interval_id: number; start: number; end: number; agent: string | null; model: string | null }, []>(
       "SELECT interval_id,start_at AS start,end_at AS end,agent,model FROM usage_attributions").all();
@@ -101,7 +120,7 @@ export class UsageStore {
       for (const interval of intervals) {
         insert.run(interval.id, JSON.stringify({ ...interval, directory: scrub(interval.directory) }));
         const session = this.db.query<{ data: string }, [string]>("SELECT data FROM usage_sessions WHERE id=? LIMIT 1").get(interval.session_id);
-        if (!session) this.upsertSession({ id: interval.session_id, source: interval.session_id.startsWith("codex:") ? "codex" : interval.session_id.startsWith("claude:") ? "claude" : "opencode", parent_id: null, title: "Session unavailable", directory: interval.directory, created_at: interval.entered_at, updated_at: interval.exited_at ?? observedAt });
+        if (!session) this.upsertSession({ id: interval.session_id, source: sessionSource(interval.session_id), parent_id: null, title: "Session unavailable", directory: interval.directory, created_at: interval.entered_at, updated_at: interval.exited_at ?? observedAt });
       }
       const old = Number(this.getCheckpoint("observed_at") ?? 0);
       this.setCheckpoint("observed_at", Math.max(old, observedAt));
@@ -139,7 +158,7 @@ export class UsageStore {
       FROM usage_events WHERE session_id=? AND json_extract(data,'$.kind')='usage'`);
     return { rows: sessionIds.map(session_id => {
       const row = query.get(session_id)!;
-      const source = session_id.startsWith("codex:") ? "codex" : session_id.startsWith("claude:") ? "claude" : "opencode";
+      const source = sessionSource(session_id);
       const status = sources.find(s => s.source === source);
       return { session_id, tokens: row.tokens, incomplete: row.tokens === null || !!row.incomplete || !status || status.state !== "ready" || status.skipped > 0 || status.message !== null };
     }) };
@@ -164,7 +183,11 @@ export class UsageStore {
       if (batch.length < 500) break;
       cursor = batch[batch.length - 1].id;
     }
-    return { sessions: rows<UsageSession>("usage_sessions", "id"), events: rows<UsageEvent>("usage_events", "row_id"), intervals: rows<UsageInterval>("usage_intervals", "id"), attributions,
+    const events = rows<UsageEvent>("usage_events", "row_id");
+    const legacyMessages = new Set(events.filter(event => event.id.startsWith("opencode:message:")).map(event => event.id));
+    const deduplicated = events.filter(event => !event.id.startsWith("opencode2:message:")
+      || !legacyMessages.has(event.id.replace(/^opencode2:message:/, "opencode:message:")));
+    return { sessions: rows<UsageSession>("usage_sessions", "id"), events: deduplicated, intervals: rows<UsageInterval>("usage_intervals", "id"), attributions,
       observed_at: Number(this.getCheckpoint("observed_at") ?? 0), sources: this.getCheckpoint("sources") as UsageImportStatus[] ?? [] };
   }
   close(): void { this.db.close(); }

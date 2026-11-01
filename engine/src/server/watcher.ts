@@ -10,7 +10,7 @@ import { hermesInstancesDir } from "./liveness";
 import { HERMES_DEBOUNCE_MS, WATCH_DEBOUNCE_MS } from "@shared/constants";
 
 export interface CombinedEvent {
-  source: "db" | "hermes" | "codex";
+  source: "db" | "hermes" | "codex" | "opencode2";
 }
 
 export class Watcher extends EventEmitter {
