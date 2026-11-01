@@ -246,6 +246,11 @@ export default function App() {
             <HarnessIcon source="opencode" className="w-4 h-4" />
             <span className="toolbar-label" aria-hidden="true">OpenCode</span>
           </button>
+          <button type="button" onClick={() => notifyNativeAction("new-opencode2")} data-testid="new-opencode2-button"
+            aria-label="New OpenCode 2" title="New OpenCode 2" className={`${HEADER_BUTTON} border-border text-text-primary hover:bg-white/10`}>
+            <HarnessIcon source="opencode2" className="w-4 h-4" />
+            <span className="toolbar-label" aria-hidden="true">OpenCode 2</span>
+          </button>
           <button type="button" onClick={() => notifyNativeAction("new-codex")} data-testid="new-codex-button"
             aria-label="New Codex" title="New Codex (⌘⇧C)" className={`${HEADER_BUTTON} border-border text-text-primary hover:bg-white/10`}>
             <HarnessIcon source="codex" className="w-4 h-4" />

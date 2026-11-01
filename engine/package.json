@@ -13,6 +13,7 @@
     "build": "cd src/client && bun install --frozen-lockfile && bun run build"
   },
   "dependencies": {
+    "@opencode/client": "2.2.5",
     "hono": "^4.12.5"
   },
   "devDependencies": {

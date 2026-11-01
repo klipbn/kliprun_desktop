@@ -4,7 +4,7 @@ import KlipRunCore
 
 struct AgentSettingsView: View {
     @ObservedObject var store: DesktopStore
-    private let agents = [("opencode", "OpenCode"), ("codex", "Codex"), ("claude", "Claude Code")]
+    private let agents = [("opencode", "OpenCode"), ("opencode2", "OpenCode 2"), ("codex", "Codex"), ("claude", "Claude Code")]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -13,8 +13,10 @@ struct AgentSettingsView: View {
             ForEach(agents, id: \.0) { source, name in
                 SettingsCard(title: name, subtitle: "", compact: true) {
                     HStack(spacing: 8) {
-                        field("Model", name: name, source: source, key: \.model, identifier: "model", placeholder: source == "opencode" ? "provider/model" : "Default")
-                            .frame(width: 150)
+                        if AgentSettings.supportsModel(source: source) {
+                            field("Model", name: name, source: source, key: \.model, identifier: "model", placeholder: source == "opencode" ? "provider/model" : "Default")
+                                .frame(width: 150)
+                        }
                         field("CLI path", name: name, source: source, key: \.cliPath, identifier: "cli-path", placeholder: source == "codex" ? "Automatic: codex-vk or codex" : "Automatic: \(source)")
                         Button { chooseCLI(source: source) } label: { Image(systemName: "folder").frame(width: 24, height: 24) }
                             .buttonStyle(.plain).foregroundStyle(SettingsStyle.accent)

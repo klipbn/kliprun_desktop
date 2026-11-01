@@ -7,7 +7,7 @@ public struct AgentLaunch {
     public static func make(source: String, home: String, inherited: [String: String], sessionID: String? = nil,
                             settings: AgentSettings = AgentSettings(),
                             isExecutable: (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }) -> Self? {
-        guard source == "opencode" || source == "codex" || source == "claude" || source == "terminal" else { return nil }
+        guard source == "opencode" || source == "opencode2" || source == "codex" || source == "claude" || source == "terminal" else { return nil }
         if source != "terminal", settings.validationMessage != nil { return nil }
         let configured = settings.cliPath.trimmingCharacters(in: .whitespacesAndNewlines)
         var command = source == "codex" && isExecutable("\(home)/.local/bin/codex-vk") ? "codex-vk" : source
@@ -21,6 +21,9 @@ public struct AgentLaunch {
             case "opencode":
                 guard sessionID.range(of: "^ses_[a-zA-Z0-9_-]+$", options: .regularExpression) != nil else { return nil }
                 resume = " --session \(sessionID)"
+            case "opencode2":
+                guard sessionID.hasPrefix("opencode2:"), String(sessionID.dropFirst(10)).range(of: "^ses_[a-zA-Z0-9_-]+$", options: .regularExpression) != nil else { return nil }
+                resume = " --session \(sessionID.dropFirst(10))"
             case "claude":
                 guard sessionID.hasPrefix("claude:"), UUID(uuidString: String(sessionID.dropFirst(7))) != nil else { return nil }
                 resume = " --resume \(sessionID.dropFirst(7))"
@@ -29,7 +32,7 @@ public struct AgentLaunch {
         }
         let environment = Self.environment(source: source, home: home, inherited: inherited)
         let title = source == "codex" ? " -c 'tui.terminal_title=[\"session-id\"]'" : ""
-        let model = settings.model.trimmingCharacters(in: .whitespacesAndNewlines)
+        let model = AgentSettings.supportsModel(source: source) ? settings.model.trimmingCharacters(in: .whitespacesAndNewlines) : ""
         let options = (model.isEmpty ? [] : ["--model", model]) + (settings.parsedArguments ?? [])
         let extra = options.isEmpty ? "" : " " + options.map(shellQuote).joined(separator: " ")
         return Self(arguments: source == "terminal" ? ["-l", "-i"] : ["-lic", "exec \(shellQuote(command))\(title)\(resume)\(extra)"], environment: environment)

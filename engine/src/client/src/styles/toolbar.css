@@ -52,6 +52,13 @@
 
 .toolbar-expanded .toolbar-views .toolbar-button[aria-pressed="false"] { border-color: transparent; }
 
+@media (min-width: 901px) and (max-width: 1100px) {
+  .toolbar-expanded .toolbar-button:not(.toolbar-toggle) {
+    gap: 4px;
+    padding: 0 8px;
+  }
+}
+
 @media (max-width: 767px) {
   .app-toolbar:not(.toolbar-expanded) .toolbar-agents {
     order: 0;

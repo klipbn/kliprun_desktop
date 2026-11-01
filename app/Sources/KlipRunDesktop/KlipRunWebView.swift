@@ -201,6 +201,7 @@ struct KlipRunWebView: NSViewRepresentable {
                       let action = message.body as? String {
                 switch action {
                 case "new-opencode": store.launch(source: "opencode")
+                case "new-opencode2": store.launch(source: "opencode2")
                 case "new-codex": store.launch(source: "codex")
                 case "new-claude": store.launch(source: "claude")
                 case "show-terminal": store.toggleTerminal()

@@ -7,7 +7,7 @@ import { usageFilters, USAGE_PERIODS, type UsagePeriod } from "./overview";
 function initial() {
   const query = new URLSearchParams(typeof window === "undefined" ? "" : window.location.search);
   const period = USAGE_PERIODS.find(item => item.key === query.get("period"))?.key ?? "7";
-  const raw = query.get("source"), source = raw && ["opencode", "codex", "claude"].includes(raw) ? raw : "";
+  const raw = query.get("source"), source = raw && ["opencode", "opencode2", "codex", "claude"].includes(raw) ? raw : "";
   return { period, source };
 }
 export function useUsageHistory(now: number, refresh: number) {

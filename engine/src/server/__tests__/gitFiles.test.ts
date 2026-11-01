@@ -109,6 +109,8 @@ test("file browser includes ignored roots without scanning their contents", asyn
 
 test("reading and saving UTF-8 text preserves content, returns a new revision and leaves staging alone", async () => {
   const { root, git, get, save } = fixture();
+  // This byte-preservation assertion must not inherit a user's line-ending conversion.
+  git("config", "core.autocrlf", "false");
   const path = "sample.py", original = "\ufeffprint('привет')\r\n", edited = "\ufeffprint('updated')\r\n";
   writeFileSync(join(root, path), original, { mode: 0o755 }); git("add", path);
   const response = await get("file", path);
