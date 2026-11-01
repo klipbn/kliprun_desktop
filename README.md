@@ -1,6 +1,6 @@
 # KlipRun Desktop
 
-A macOS app for OpenCode, Codex, and Claude Code sessions: a Kanban board, embedded terminals, linked-card workflows, repository file editing and Git diffs, searchable session history, and usage statistics.
+A macOS app for OpenCode, OpenCode 2, Codex, and Claude Code sessions: a Kanban board, embedded terminals, linked-card workflows, repository file editing and Git diffs, searchable session history, and usage statistics.
 
 ## Screenshots
 
@@ -40,13 +40,19 @@ use **Kanban** in this toolbar to return to the board.
 
 Requires **Apple Silicon and macOS 13+**.
 
-1. Download `KlipRun-0.0.35-macos-arm64.zip` from the [latest release](https://github.com/klipbn/kliprun_desktop/releases/latest).
+1. Download `KlipRun-0.0.36-macos-arm64.zip` from the [latest release](https://github.com/klipbn/kliprun_desktop/releases/latest).
 2. Unzip and move `KlipRun.app` to **Applications**. Quit KlipRun before replacing an older version.
 3. Open the app. If macOS blocks it, use **System Settings → Privacy & Security → Open Anyway**. The build is locally signed and not notarized.
 
-Install and sign in to [OpenCode](https://opencode.ai/), [Codex CLI](https://github.com/openai/codex), or [Claude Code](https://code.claude.com/docs/en/overview) separately. Git requires the macOS command line tools (`xcode-select --install`).
+Install and sign in to [OpenCode](https://opencode.ai/), [OpenCode 2](https://opencode.ai/v2/docs/), [Codex CLI](https://github.com/openai/codex), or [Claude Code](https://code.claude.com/docs/en/overview) separately. Git requires the macOS command line tools (`xcode-select --install`).
+
+Codex approval prompts are not written to Codex's session journal. In an embedded terminal, KlipRun reads the run state the Codex TUI announces to the terminal (`OSC 7501`): while Codex waits for an approval, its linked card moves to Attention with “Waiting for permission” and a notification, and it returns to Running once the prompt is answered. Codex Hermes is not required for this. Control shortcuts such as **Ctrl+V** (image paste in Codex) also work on non-Latin keyboard layouts.
 
 OpenCode sessions with a fresh Hermes busy/retry heartbeat tied to their live terminal stay in Running during long tools or quiet model requests. Without that confirmed signal, the existing inactivity rules apply; permission requests and errors retain their own statuses.
+
+**New OpenCode 2** is an independent agent source with its own cards, Settings → Agents fields, Sessions/Usage/Statistics filters, and namespaced session IDs. KlipRun reads live state, details, and token history through the OpenCode 2 HTTP API and connects only to an already running background service; it does not start, stop, or replace that service. A stopped or unavailable OpenCode 2 service does not block OpenCode, Codex, or Claude Code. Statistics and Usage list OpenCode 2 history status only after KlipRun has reached its service once, so machines without OpenCode 2 show no warning; afterwards a stopped service is reported as unavailable. Starting `opencode2` normally starts its own service when needed. Resume opens `opencode2 --session <id>` in the original project folder. Completed OpenCode 2 cards disappear when the last V2 terminal in their project closes; sessions still confirmed active by the service remain visible without a terminal. OpenCode 2 terminals are identified by the version of their actual executable, so installs in Homebrew, `~/.bun/bin`, or `~/.local/bin` are recognized. Sessions migrated from OpenCode into OpenCode 2 appear once in Sessions: as OpenCode 2 after they continue there, otherwise under their original OpenCode entry. The existing OpenCode SQLite/Hermes integration and Workflow settings remain unchanged.
+
+After KlipRun restarts, open OpenCode 2 terminal directories restore their latest non-archived root card, including sessions between turns. Helpers nest under their parent while working in the same column; helpers needing attention appear in Attention separately. Directory recovery controls card visibility only and does not assign a terminal tab to a session.
 
 ## Workflow
 
@@ -96,7 +102,7 @@ Embedded terminals expose a focused text area to macOS Accessibility so dictatio
 
 **Mouse wheel** controls traditional wheel notches; **Smooth scrolling** independently controls trackpads and Magic Mouse. Both settings apply to local history, application mouse reporting and alternate-screen arrow-key scrolling. Generated input stays rate-limited so fast gestures cannot flood an agent with keystrokes.
 
-**Settings → Agents**, between Notifications and Usage, saves Model, CLI path, and Launch arguments separately for OpenCode, Codex, and Claude Code. Changes apply to new and resumed sessions. Empty fields keep automatic launching, including `codex-vk` when available. Model and CLI path share a compact row; launch arguments sit below. CLI paths support `~/` and paths with spaces; the folder button selects a binary or wrapper. OpenCode models use `provider/model`; the other agents accept their CLI's model IDs or aliases. Quote argument values containing spaces; environment variables and shell commands are passed as literal text. Invalid quoting appears beside the agent's settings and prevents launching until corrected. The reset arrow restores automatic settings for that agent.
+**Settings → Agents**, between Notifications and Usage, saves Model, CLI path, and Launch arguments separately for OpenCode, OpenCode 2, Codex, and Claude Code. OpenCode 2 has no Model field because its terminal interface rejects `--model`; choose its model inside OpenCode 2. Changes apply to new and resumed sessions. Empty fields keep automatic launching, including `codex-vk` when available. Model and CLI path share a compact row; launch arguments sit below. CLI paths support `~/` and paths with spaces; the folder button selects a binary or wrapper. OpenCode models use `provider/model`; the other agents accept their CLI's model IDs or aliases. Quote argument values containing spaces; environment variables and shell commands are passed as literal text. Invalid quoting appears beside the agent's settings and prevents launching until corrected. The reset arrow restores automatic settings for that agent.
 
 The compact **Hermes integrations** card in Agents refreshes status every ten seconds while shown, or on **Refresh**. Each watcher row shows its status, version, active instances and heartbeat. Click the **Details** row to expand installed/running versions, PIDs, discovery and Telegram-delivery availability, file paths, **Logs**, **State folder**, and **Plugin folder**. When the daemon connection is absent and local CLI discovery is available, local discovery is reported as the active fallback. **Restart** on Codex Hermes restarts the registered `local.codex-hermes.watch` LaunchAgent and requires that service to be loaded. **Restart** on OpenCode Hermes reloads the plugin in a fresh OpenCode terminal while existing agents keep running. **Diagnostics** copies watcher metadata without session content. Existing Hermes settings are read from their installed files; this panel does not send a Telegram test message or change delivery settings.
 
