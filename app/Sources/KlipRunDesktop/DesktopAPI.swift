@@ -60,16 +60,25 @@ struct ResumeSessionDetail: Decodable {
         _ = try? await URLSession.shared.data(for: request)
     }
 
-    func observeCodexSession(_ process: CodexTerminalProcess, prefix: String?) async throws -> Bool {
+    func observeCodexSession(_ process: CodexTerminalProcess, prefix: String?, runState: CodexRunState? = nil) async throws -> Bool {
         guard let url = DesktopURL.make(base: baseURL, pathAndQuery: "api/codex/terminal-observation") else { throw URLError(.badURL) }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.timeoutInterval = 10
-        request.httpBody = try JSONSerialization.data(withJSONObject: ["pid": process.pid, "generation": process.generation,
-                                                                       "session_prefix": prefix as Any? ?? NSNull()])
+        request.httpBody = try JSONSerialization.data(withJSONObject: Self.codexObservationBody(process, prefix: prefix, runState: runState))
         let (_, response) = try await URLSession.shared.data(for: request)
         return (response as? HTTPURLResponse)?.statusCode == 200
+    }
+
+    static func codexObservationBody(_ process: CodexTerminalProcess, prefix: String?, runState: CodexRunState?) -> [String: Any] {
+        var body: [String: Any] = ["pid": process.pid, "generation": process.generation, "session_prefix": prefix as Any? ?? NSNull()]
+        if let runState {
+            body["run_state"] = runState.state.rawValue
+            body["run_kind"] = runState.kind as Any? ?? NSNull()
+            body["run_state_since"] = runState.since
+        }
+        return body
     }
 }

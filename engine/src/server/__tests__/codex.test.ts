@@ -1,3 +1,4 @@
+import { STALE_STREAM_MS } from "@shared/constants";
 import { afterEach, describe, expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
 import { appendFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -338,6 +339,67 @@ function database(dir: string) {
   db.exec("CREATE INDEX idx_threads_archived_cwd ON threads(archived, cwd)");
   return { db, path };
 }
+
+describe("Codex terminal run state", () => {
+  function approvalFixture() {
+    const dir = temp(); const { db } = database(dir);
+    const rollout = join(dir, `rollout-${id}.jsonl`);
+    // A pending escalated command: the approval prompt itself is never journaled.
+    writeFileSync(rollout, event("event_msg", { type: "task_started", turn_id: "turn-1" }, t)
+      + event("response_item", { type: "function_call", name: "exec_command", call_id: "call-1",
+        arguments: JSON.stringify({ cmd: "curl -sI https://example.com", sandbox_permissions: "require_escalated" }) }, t + 100));
+    db.query("INSERT INTO threads VALUES (?,?,?,?,?,?,?,?)").run(id, "/project", "Approval task", "cli", rollout, t / 1000, 0, null);
+    db.close();
+    const adapter = new CodexAdapter(dir, join(dir, "hermes"));
+    adapter.setProcesses([{ ...cli(), startedAt: "generation-1", writerSessionIds: [id] }]);
+    adapter.cards(t);
+    expect(adapter.observeTerminalSession(10, id, "generation-1")).toBe(true);
+    return { adapter, rollout };
+  }
+  const blocked = (since: number, kind: string | null = "permission") => ({ state: "blocked" as const, kind, since });
+
+  test("a blocked terminal keeps Attention through a silent journal and clears when Codex resumes", () => {
+    const { adapter } = approvalFixture();
+    expect(adapter.cards(t + 200)[0]).toMatchObject({ column: "running", stage: "Working" });
+    adapter.observeTerminalSession(10, id, "generation-1", blocked(t + 150));
+    expect(adapter.cards(t + 200)[0]).toMatchObject({ column: "attention", stage: "Waiting for permission", stage_since: t + 150 });
+    // Long approvals outlive the journal's stale-stream rule.
+    expect(adapter.cards(t + STALE_STREAM_MS + 60_000)[0]).toMatchObject({ column: "attention", stage: "Waiting for permission" });
+    adapter.observeTerminalSession(10, id, "generation-1", { state: "working", kind: null, since: t + 5_000 });
+    expect(adapter.cards(t + 5_100)[0]).toMatchObject({ column: "running", stage: "Working" });
+    // An out-of-order older state is ignored.
+    adapter.observeTerminalSession(10, id, "generation-1", blocked(t + 4_000));
+    expect(adapter.cards(t + 5_200)[0]).toMatchObject({ column: "running" });
+    adapter.close();
+  });
+
+  test("other blocking kinds ask for input, and a finished turn or newer journal activity wins", () => {
+    const { adapter, rollout } = approvalFixture();
+    adapter.observeTerminalSession(10, id, "generation-1", blocked(t + 150, "question"));
+    expect(adapter.cards(t + 200)[0]).toMatchObject({ column: "attention", stage: "Waiting for input" });
+    // The journal recording the tool call slightly after the prompt does not clear it.
+    appendFileSync(rollout, event("event_msg", { type: "token_count", info: {} }, t + 1_000));
+    expect(adapter.cards(t + 1_100)[0]).toMatchObject({ column: "attention" });
+    // Clearly newer activity means the prompt was answered even if its terminal report was missed.
+    appendFileSync(rollout, event("response_item", { type: "function_call_output", call_id: "call-1", output: "ok" }, t + 10_000));
+    expect(adapter.cards(t + 10_100)[0]).toMatchObject({ column: "running", stage: "Working" });
+    adapter.observeTerminalSession(10, id, "generation-1", blocked(t + 11_000));
+    appendFileSync(rollout, event("event_msg", { type: "task_complete", turn_id: "turn-1" }, t + 11_500));
+    expect(adapter.cards(t + 12_000)[0]).toMatchObject({ column: "idle", stage: "Finished" });
+    adapter.close();
+  });
+
+  test("a restarted terminal process forgets the previous process's blocked state", () => {
+    const { adapter } = approvalFixture();
+    adapter.observeTerminalSession(10, id, "generation-1", blocked(t + 150));
+    expect(adapter.cards(t + 200)[0]).toMatchObject({ column: "attention" });
+    adapter.setProcesses([{ ...cli(), startedAt: "generation-2", writerSessionIds: [id] }]);
+    adapter.cards(t + 300);
+    expect(adapter.observeTerminalSession(10, id, "generation-2")).toBe(true);
+    expect(adapter.cards(t + 400)[0]).toMatchObject({ column: "running" });
+    adapter.close();
+  });
+});
 
 describe("Codex storage and adapter", () => {
   test("shows Codex descendants without separate terminals and tracks their lifecycle like OpenCode", () => {

@@ -138,11 +138,12 @@ final class DesktopStore: ObservableObject {
                 }
                 guard processes.count == 1, let process = processes.first else { continue }
                 let prefix = terminal.codexSessionPrefix
-                let observation = "\(process.pid):\(process.generation):\(prefix ?? "")"
+                let runState = terminal.codexRunState
+                let observation = "\(process.pid):\(process.generation):\(prefix ?? ""):\(runState.map { "\($0.state.rawValue):\($0.kind ?? ""):\($0.since)" } ?? "")"
                 guard terminal.reportedCodexObservation != observation else { continue }
-                let resolved = try await api.observeCodexSession(process, prefix: prefix)
-                // The TUI may switch chats while the request is in flight.
-                if resolved && terminal.codexSessionPrefix == prefix { terminal.reportedCodexObservation = observation }
+                let resolved = try await api.observeCodexSession(process, prefix: prefix, runState: runState)
+                // The TUI may switch chats or change state while the request is in flight.
+                if resolved && terminal.codexSessionPrefix == prefix && terminal.codexRunState == runState { terminal.reportedCodexObservation = observation }
                 reported = true
             }
             if reported { linkPayload = try await api.get("api/terminal-links") }

@@ -31,6 +31,22 @@ public struct KittyKeyboardFlags: OptionSet, Sendable {
     ].reduce(0) { $0 | $1.rawValue }
 }
 
+/// Key code reported for a Control shortcut.
+///
+/// On a non-Latin layout, Ctrl+V types "м" (Russian) instead of "v". Legacy
+/// encoding sends the physical key's control code (0x16) on every layout, but
+/// the kitty encoding reported the layout character and left "v" only in the
+/// base-layout field, which crossterm-based applications such as Codex ignore:
+/// their Ctrl+V image paste and other Control shortcuts stopped working.
+/// Report the US-layout key instead, as legacy encoding effectively does.
+/// (KlipRun change to the vendored SwiftTerm.)
+public enum KittyControlShortcut {
+    public static func reportedKey(layoutKey: UnicodeScalar, baseLayoutKey: UnicodeScalar?, control: Bool) -> UnicodeScalar {
+        guard control, !layoutKey.isASCII, let baseLayoutKey, baseLayoutKey.isASCII else { return layoutKey }
+        return baseLayoutKey
+    }
+}
+
 public enum KittyKeyboardEventType: Int, Sendable {
     case press = 1
     case repeatPress = 2

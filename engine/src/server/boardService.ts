@@ -11,7 +11,7 @@ import { openTuiSessions, type TuiLiveness } from "./liveness";
 import { querySession } from "./storage/queries";
 import { repositoryOf } from "./vcs";
 import { sessionMrLinks } from "./mergeRequests";
-import { CodexAdapter } from "./codex/adapter";
+import { CodexAdapter, type CodexTerminalRunState } from "./codex/adapter";
 import { scanCodexCli, type CliProcess } from "./codex/liveness";
 import type { UsageObservation } from "@shared/usage";
 import { exactTerminalLinks, type TerminalLink } from "./terminalLinks";
@@ -212,9 +212,9 @@ export class BoardService {
     return this.codex.terminals();
   }
 
-  observeCodexTerminalSession(pid: number, prefix: string | null, generation: string): boolean {
+  observeCodexTerminalSession(pid: number, prefix: string | null, generation: string, runState: CodexTerminalRunState | null = null): boolean {
     this.getBoard();
-    const resolved = this.codex.observeTerminalSession(pid, prefix, generation);
+    const resolved = this.codex.observeTerminalSession(pid, prefix, generation, runState);
     this.invalidate();
     return resolved;
   }

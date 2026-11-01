@@ -1,5 +1,6 @@
 import type { Hono } from "hono";
 import type { BoardService } from "../boardService";
+import type { CodexTerminalRunState } from "../codex/adapter";
 
 export function registerBoardRoute(app: Hono, service: BoardService) {
   app.get("/api/board", (c) => {
@@ -41,6 +42,17 @@ export function registerHealthRoute(app: Hono, service: BoardService) {
   });
 }
 
+/** Optional OSC 7501 state reported by the desktop terminal; false when present but malformed. */
+function codexRunState(body: Record<string, unknown>): CodexTerminalRunState | null | false {
+  if (body.run_state === undefined || body.run_state === null) return null;
+  const now = Date.now();
+  if (!["working", "blocked", "idle"].includes(body.run_state as string) || typeof body.run_state_since !== "number" ||
+    !Number.isFinite(body.run_state_since) || body.run_state_since <= 0 || body.run_state_since > now + 60_000 ||
+    (body.run_kind !== undefined && body.run_kind !== null && (typeof body.run_kind !== "string" || !/^[a-z][a-z0-9_-]{0,31}$/.test(body.run_kind)))) return false;
+  return { state: body.run_state as CodexTerminalRunState["state"], kind: typeof body.run_kind === "string" ? body.run_kind : null,
+    since: Math.min(body.run_state_since, now) };
+}
+
 export function registerTerminalLinksRoute(app: Hono, service: BoardService) {
   app.get("/api/terminal-links", c => c.json({ links: service.terminalLinks(), codex_terminals: service.codexTerminals() }));
   app.post("/api/codex/terminal-observation", async c => {
@@ -50,7 +62,9 @@ export function registerTerminalLinksRoute(app: Hono, service: BoardService) {
       (typeof body.session_prefix !== "string" || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{5}(?:[a-f0-9]{7})?$/i.test(body.session_prefix)))) {
       return c.json({ error: "Invalid terminal session observation" }, 400);
     }
-    if (!service.observeCodexTerminalSession(body.pid, body.session_prefix, body.generation)) {
+    const runState = codexRunState(body);
+    if (runState === false) return c.json({ error: "Invalid terminal run state" }, 400);
+    if (!service.observeCodexTerminalSession(body.pid, body.session_prefix, body.generation, runState)) {
       return c.json({ error: "Terminal or session is not yet resolved" }, 409);
     }
     return c.json({ ok: true });

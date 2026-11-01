@@ -99,6 +99,34 @@ test("native title observations validate process generation and update terminal 
   expect(cleared.links).not.toContainEqual({ session_id: id, pid: 10 });
 });
 
+test("a Codex approval prompt reported by its terminal moves the card to Attention and back", async () => {
+  const { app, service, codex, home, id } = fixture();
+  codex.setProcesses([{ pid: "10", startedAt: "generation-1", cwd: home, rollouts: [] }]);
+  const report = (extra: Record<string, unknown>) => app.request("/api/codex/terminal-observation", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ pid: 10, generation: "generation-1", session_prefix: id.slice(6), ...extra }),
+  });
+  const card = () => [...service.getBoard().data.columns.attention.cards, ...service.getBoard().data.columns.running.cards]
+    .find(row => row.session_id === id);
+  expect((await report({})).status).toBe(200);
+  expect(card()).toMatchObject({ column: "running", stage: "Working" });
+
+  // Malformed states are rejected without changing the card.
+  for (const invalid of [{ run_state: "waiting", run_state_since: Date.now() }, { run_state: "blocked" },
+    { run_state: "blocked", run_state_since: Date.now(), run_kind: "Permission!" }, { run_state: "blocked", run_state_since: Date.now() + 3_600_000 }]) {
+    expect((await report(invalid)).status).toBe(400);
+  }
+  expect(card()).toMatchObject({ column: "running" });
+
+  const blockedAt = Date.now();
+  expect((await report({ run_state: "blocked", run_kind: "permission", run_state_since: blockedAt })).status).toBe(200);
+  expect(card()).toMatchObject({ column: "attention", stage: "Waiting for permission", stage_since: blockedAt,
+    reason: "Codex is waiting for approval in its terminal." });
+
+  expect((await report({ run_state: "working", run_kind: null, run_state_since: blockedAt + 1 })).status).toBe(200);
+  expect(card()).toMatchObject({ column: "running", stage: "Working" });
+});
+
 test("Running keeps arrival order across events and appends entering cards", () => {
   const { service, engine } = fixture();
   const column = engine.board(0).columns.running;
