@@ -40,7 +40,7 @@ use **Kanban** in this toolbar to return to the board.
 
 Requires **Apple Silicon and macOS 13+**.
 
-1. Download `KlipRun-0.0.36-macos-arm64.zip` from the [latest release](https://github.com/klipbn/kliprun_desktop/releases/latest).
+1. Download `KlipRun-0.0.37-macos-arm64.zip` from the [latest release](https://github.com/klipbn/kliprun_desktop/releases/latest).
 2. Unzip and move `KlipRun.app` to **Applications**. Quit KlipRun before replacing an older version.
 3. Open the app. If macOS blocks it, use **System Settings → Privacy & Security → Open Anyway**. The build is locally signed and not notarized.
 
@@ -52,7 +52,7 @@ OpenCode sessions with a fresh Hermes busy/retry heartbeat tied to their live te
 
 **New OpenCode 2** is an independent agent source with its own cards, Settings → Agents fields, Sessions/Usage/Statistics filters, and namespaced session IDs. KlipRun reads live state, details, and token history through the OpenCode 2 HTTP API and connects only to an already running background service; it does not start, stop, or replace that service. A stopped or unavailable OpenCode 2 service does not block OpenCode, Codex, or Claude Code. Statistics and Usage list OpenCode 2 history status only after KlipRun has reached its service once, so machines without OpenCode 2 show no warning; afterwards a stopped service is reported as unavailable. Starting `opencode2` normally starts its own service when needed. Resume opens `opencode2 --session <id>` in the original project folder. Completed OpenCode 2 cards disappear when the last V2 terminal in their project closes; sessions still confirmed active by the service remain visible without a terminal. OpenCode 2 terminals are identified by the version of their actual executable, so installs in Homebrew, `~/.bun/bin`, or `~/.local/bin` are recognized. Sessions migrated from OpenCode into OpenCode 2 appear once in Sessions: as OpenCode 2 after they continue there, otherwise under their original OpenCode entry. The existing OpenCode SQLite/Hermes integration and Workflow settings remain unchanged.
 
-After KlipRun restarts, open OpenCode 2 terminal directories restore their latest non-archived root card, including sessions between turns. Helpers nest under their parent while working in the same column; helpers needing attention appear in Attention separately. Directory recovery controls card visibility only and does not assign a terminal tab to a session.
+After KlipRun restarts, open OpenCode 2 terminal directories restore their latest non-archived root card, including sessions between turns. Helpers nest under their parent while working in the same column; helpers needing attention appear in Attention separately. Directory recovery controls card visibility only and does not assign a terminal tab to a session. Because the OpenCode 2 service does not report which terminal shows which session, **New OpenCode 2** starts the tab with a session ID chosen by KlipRun (`opencode2 --session <id>`); OpenCode 2 creates that session on the first message, so clicking its Kanban card or Office character switches to that tab. If you switch to another chat inside that tab, or your Launch arguments already pick a session with `--continue` or `--session`, use **Link to Selected Session** from the tab's menu instead.
 
 ## Workflow
 

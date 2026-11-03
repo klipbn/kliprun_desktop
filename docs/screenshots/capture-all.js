@@ -10,7 +10,7 @@ async (page, directory = "docs/screenshots", base = "http://127.0.0.1:18796") =>
     await page.goto(`${base}${path}`);
     if (!path.startsWith("/__demo/")) {
       await page.locator('[data-testid="version"]').waitFor();
-      if ((await page.locator('[data-testid="version"]').innerText()) !== "v0.0.36") throw new Error("Build the 0.0.36 client before capturing.");
+      if ((await page.locator('[data-testid="version"]').innerText()) !== "v0.0.37") throw new Error("Build the 0.0.37 client before capturing.");
     }
   }
   async function save(name) {
@@ -42,6 +42,8 @@ async (page, directory = "docs/screenshots", base = "http://127.0.0.1:18796") =>
     await page.evaluate(() => localStorage.removeItem("kliprun.officePreferences"));
     await page.reload();
     await page.locator(".office-resident").first().waitFor();
+    // The floor plan is laid out again once ResizeObserver reports the stage aspect.
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     await save("office");
     await visit("/stats?period=30&timezone=UTC&heatmap=daily", 1600, 1600);
     await page.locator(".stats-token-cell").first().waitFor();

@@ -4,6 +4,12 @@ Notable changes to KlipRun Desktop are recorded here. Versions use [Semantic Ver
 
 ## [Unreleased]
 
+## [0.0.37] - 2026-11-03
+
+### Fixed
+
+- Switch to the right terminal tab when an OpenCode 2 card is clicked on the Kanban board or in Office. The OpenCode 2 service does not report which terminal shows which session, so new OpenCode 2 tabs never linked to their cards; **New OpenCode 2** now starts the tab with a KlipRun-assigned session ID that OpenCode 2 uses for the new session. Launch arguments that already pick a session (`--continue`, `--session`) keep their choice.
+
 ## [0.0.36] - 2026-11-01
 
 ### Added
