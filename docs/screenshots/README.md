@@ -11,7 +11,7 @@ fictional model IDs, checks keyboard selection, custom IDs, agent switching, pre
 publication settings and menus at 1440×900, 900×600, 500×500 and 900×320 in dark and light
 themes. Review images stay in `/private/tmp`; the test starts no agents and publishes nothing.
 
-All twenty-one current screenshots were captured from **KlipRun Desktop 0.0.36** on **2026-11-01**, using Graphite. The original palette is named Midnight. Session IDs, titles, project paths, models, priority markers, Git metadata, quotas, and usage totals come only from [`mock-api.json`](mock-api.json). The preview fixes the clock to the fixture’s `board.generated_at` (2026-10-14), supplies a stub desktop bridge, and disables Office motion. No live engine, user session store, credentials, quota API, or agent process is used.
+All twenty-one current screenshots were captured from **KlipRun Desktop 0.0.37** on **2026-11-03**, using Graphite. The original palette is named Midnight. Session IDs, titles, project paths, models, priority markers, Git metadata, quotas, and usage totals come only from [`mock-api.json`](mock-api.json). The preview fixes the clock to the fixture’s `board.generated_at` (2026-10-14), supplies a stub desktop bridge, and disables Office motion. No live engine, user session store, credentials, quota API, or agent process is used.
 
 | File | Size | Example shown |
 | --- | --- | --- |
@@ -177,3 +177,9 @@ OpenCode 2 in its history heading; `scripts/toolbar-labels.test.js` checks the e
 and compact toolbar at 1440, 980, 700 and 500 pixels in dark and light themes. Codex
 approval states and Control shortcuts on non-Latin layouts are checked separately with
 disposable PTYs.
+
+The 0.0.37 refresh recaptures all 21 gallery images from the same fixture with zero
+external requests; only the displayed version changes. `capture-all.js` now waits two
+animation frames before saving `office.png`, so the floor plan is captured after the
+stage aspect from `ResizeObserver` is applied. The OpenCode 2 tab-linking fix is native
+and covered by Swift tests with a stand-in CLI.
