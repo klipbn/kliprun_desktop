@@ -41,6 +41,7 @@ final class DesktopStore: ObservableObject {
     private var terminalSelectionPublished = false
     private var projectPanel: NSOpenPanel?
     private var resumingSessions = Set<String>()
+    private var openCode2SessionIDs = OpenCode2SessionIDs()
     private var workflowTerminals: [String: Int] = [:]
     private var handledLaunches = Set<String>()
     private var shownAttention = Set<String>()
@@ -315,7 +316,7 @@ final class DesktopStore: ObservableObject {
                 guard let self else { return }
                 self.projectPanel = nil
                 guard response == .OK, let directory = panel.url?.path else { return }
-                self.startTerminal(source: source, directory: directory)
+                self.startAgent(source: source, directory: directory)
             }
         }
         if let window = NSApp.keyWindow ?? NSApp.mainWindow {
@@ -350,6 +351,14 @@ final class DesktopStore: ObservableObject {
         case NSApplication.ModalResponse(rawValue: 1004): newTerminal()
         default: break
         }
+    }
+
+    /// Starts a new agent tab. OpenCode 2 has no process evidence for its sessions, so its tab is
+    /// launched with an app-assigned session ID and owns that card exactly, like a resumed tab.
+    func startAgent(source: String, directory: String) {
+        let settings = agentSettings[source] ?? AgentSettings()
+        let sessionID = source == "opencode2" && OpenCode2SessionIDs.canAssign(to: settings) ? openCode2SessionIDs.next() : nil
+        startTerminal(source: source, directory: directory, resumeSessionID: sessionID)
     }
 
     private func startTerminal(source: String, directory: String, resumeSessionID: String? = nil) {
