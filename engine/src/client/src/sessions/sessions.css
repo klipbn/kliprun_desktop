@@ -16,7 +16,7 @@
 .sw-content{display:flex;flex-direction:column;flex:1;min-width:0;min-height:0}
 .sw-toolbar{display:flex;gap:12px;align-items:center;min-height:45px;padding:8px 12px;border-bottom:1px solid var(--theme-border);flex-shrink:0}
 .sw-title{display:flex;align-items:center;gap:6px;min-width:0}.sw-title h1{font-size:13px;font-weight:600;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sw-filters{display:flex;align-items:center;gap:6px;margin-left:auto;min-width:0}.sw-filters>button{white-space:nowrap;font-size:11px}
+.sw-filters{display:flex;align-items:center;flex-wrap:wrap;justify-content:flex-end;gap:6px;margin-left:auto;min-width:0}.sw-filters>button{white-space:nowrap;font-size:11px}
 .sw-search{display:flex;align-items:center;gap:6px;height:28px;padding:0 8px;border:1px solid var(--theme-border);border-radius:4px;min-width:90px;max-width:220px;color:var(--theme-muted)}
 .sw-search input{font:inherit;background:transparent;border:0;min-width:0;width:100%;color:var(--theme-strong);height:100%}
 .sw-filters select{font-size:11px;max-width:120px;background:var(--theme-background);padding:0 5px;height:28px}
@@ -38,9 +38,9 @@
 .sw-metrics,.sw-column-labels>div{display:grid;grid-template-columns:76px;gap:8px;min-width:0;align-items:center;color:var(--theme-muted);font-size:11px;font-variant-numeric:tabular-nums}
 .sw-metrics>span{display:flex;align-items:center;gap:5px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sw-metrics svg{width:12px;height:12px}
 .sw-updated{font-size:11px;color:var(--theme-muted);width:132px;flex-shrink:0;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums}
-.sw-row .sw-icon{width:24px;min-height:24px}.sw-star.is-favorite{color:var(--theme-warning)}.sw-star.is-favorite svg{fill:color-mix(in srgb,var(--theme-warning) 15%,transparent)}
+.sw-row .sw-icon{width:24px;min-height:24px}
 .sw-column-labels{display:flex;gap:8px;padding:5px 12px 5px 59px;color:var(--theme-muted);font-size:10px;border-bottom:1px solid var(--theme-border);flex-shrink:0}
-.sw-column-labels>span:first-child{flex:1}.sw-column-labels>div{width:76px;font-size:10px}.sw-column-labels>span:nth-last-child(2){width:132px;text-align:right}.sw-column-labels>i{width:88px}
+.sw-column-labels>span:first-child{flex:1}.sw-column-labels>div{width:76px;font-size:10px}.sw-column-labels>span:nth-last-child(2){width:132px;text-align:right}.sw-column-labels>i{width:56px}
 .sw-batch,.sw-notice,.sw-error{display:flex;align-items:center;gap:8px;padding:5px 12px;border-bottom:1px solid var(--theme-border);flex-shrink:0;font-size:11px;flex-wrap:wrap}
 .sw-batch{background:color-mix(in srgb,var(--theme-accent) 8%,transparent)}.sw-batch button,.sw-notice button,.sw-error button{font-size:11px;min-height:25px}.sw-batch strong{font-weight:500}.sw-batch .sw-icon,.sw-notice .sw-icon{margin-left:auto}.sw-error{color:var(--theme-error)}.sw-notice button{color:var(--theme-accent)}
 .sw-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:5px 12px;border-top:1px solid var(--theme-border);font-size:11px;color:var(--theme-muted);min-height:28px;flex-shrink:0}.sw-footer>div{display:flex;align-items:center;gap:8px}.sw-footer button{min-height:22px;padding:1px 7px}
@@ -65,3 +65,10 @@
 .sw-move-heading{padding:4px 8px 3px;font-size:10px;font-weight:600;letter-spacing:.02em;text-transform:uppercase;color:var(--theme-muted)}
 .sw-move-hint{padding:4px 8px 3px;font-size:10px;color:var(--theme-muted)}
 .session-workspace .sw-move.is-open{color:var(--theme-accent);opacity:1}
+
+.sw-date-range{display:flex;align-items:center;flex-wrap:wrap;gap:6px;min-width:0}
+.sw-date-range label{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--theme-text)}
+.sw-date-range input{font:inherit;width:135px;min-width:0;height:28px;padding:3px 5px;border:1px solid var(--theme-border);border-radius:4px;background:var(--theme-background);color:var(--theme-strong);color-scheme:dark}
+:root:is([data-theme="daybreak"],[data-theme="paper"]) .sw-date-range input{color-scheme:light}
+.sw-date-error{font-size:11px;color:var(--theme-error)}
+@container sw (max-width:720px){.sw-filters{justify-content:flex-start}}

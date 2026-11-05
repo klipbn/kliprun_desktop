@@ -38,9 +38,8 @@ test("native workspace survives origin changes and malformed saved state is reje
   expect(validateWorkspace({ ...state, assignments: { ses_a: { projectId: "missing", groupId: null } } })).toBeNull();
 });
 
-test("all sessions put assigned projects before newer unassigned sessions", () => {
-  const state = moveSessions(createProject(emptyWorkspace(), "p", "Project"), ["old"], "p", null);
-  expect(sortSessions([{ id: "new", updated_at: 20 }, { id: "old", updated_at: 1 }], state).map(s => s.id)).toEqual(["old", "new"]);
+test("sessions sort newest first with stable IDs for tied updates", () => {
+  expect(sortSessions([{ id: "new", updated_at: 20 }, { id: "old", updated_at: 1 }, { id: "tied", updated_at: 20 }]).map(s => s.id)).toEqual(["new", "tied", "old"]);
 });
 
 test("the move menu marks the destination shared by all chosen sessions", () => {

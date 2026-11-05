@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type FormEvent } from "react";
-import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Clock3, Folder, History, Plus, Search, SquareTerminal, Star, X } from "lucide-react";
+import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Clock3, Folder, FolderMinus, History, Plus, Search, SquareTerminal, X } from "lucide-react";
 import type { CatalogSession } from "@shared/usage";
 import type { CardPayload } from "@shared/types";
 import { HarnessIcon } from "../components/HarnessIcon";
 import { duration as formatDuration, sourceName } from "../statistics/format";
-import { createGroup, createProject, groupFor, loadWorkspace, moveSessions, projectFor, saveWorkspace, sortSessions, type SessionWorkspace } from "./model";
+import { createGroup, createProject, groupFor, loadWorkspace, moveSessions, projectFor, saveWorkspace, sortSessions, sessionUpdatedRange, type SessionDatePeriod, type SessionWorkspace } from "./model";
 import { SessionMoveMenu } from "./SessionMoveMenu";
 import "./sessions.css";
 
@@ -20,7 +20,7 @@ interface Props {
   onSelect: (id: string, directory: string) => void;
   onResume?: (id: string, directory: string) => void;
 }
-type View = { kind: "all" | "favorites" } | { kind: "project"; id: string };
+type View = { kind: "all" | "unassigned" } | { kind: "project"; id: string };
 type Dialog = { kind: "project" } | { kind: "group"; projectId: string };
 interface Section { id: string; name: string; rows: CatalogSession[]; projectId?: string | null; groupId?: string | null }
 const PAGE_SIZE = 100;
@@ -50,6 +50,12 @@ export default function Sessions({ menuRequest, onMenuRequestHandled, sessions, 
   const [view, setView] = useState<View>({ kind: "all" });
   const [search, setSearch] = useState("");
   const [source, setSource] = useState("");
+  const today = updated(Date.now()).slice(0, 10);
+  const [datePeriod, setDatePeriod] = useState<SessionDatePeriod>("all");
+  const [fromDate, setFromDate] = useState(today);
+  const [toDate, setToDate] = useState(today);
+  const dateRange = useMemo(() => sessionUpdatedRange(datePeriod, Date.now(), fromDate, toDate), [datePeriod, fromDate, toDate, today]);
+  const hasFilters = Boolean(search || source || datePeriod !== "all");
   const [grouping, setGrouping] = useState("project");
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<string[]>([]);
@@ -64,11 +70,12 @@ export default function Sessions({ menuRequest, onMenuRequestHandled, sessions, 
   useEffect(() => {
     if (!menuRequest) return;
     if (menuRequest === "new-project") setDialog({ kind: "project" });
-    else { setView({ kind: "all" }); setSource(""); setPage(0); searchInput.current?.focus(); searchInput.current?.select(); }
+    else { setView({ kind: "all" }); setSource(""); setDatePeriod("all"); setPage(0); searchInput.current?.focus(); searchInput.current?.select(); }
     onMenuRequestHandled?.();
   }, [menuRequest, onMenuRequestHandled]);
   const currentProject = view.kind === "project" ? state.projects.find(p => p.id === view.id) : undefined;
-  const heading = currentProject?.name ?? (view.kind === "favorites" ? "Favorites" : "All sessions");
+  const heading = currentProject?.name ?? (view.kind === "unassigned" ? "No project" : "All sessions");
+  const grouped = !!currentProject && grouping === "project";
   const change = (next: SessionWorkspace) => {
     try { saveWorkspace(next); setState(next); setFailure(null); return true; }
     catch (err) { setFailure(err instanceof Error ? err.message : "Unable to save workspace."); return false; }
@@ -78,29 +85,22 @@ export default function Sessions({ menuRequest, onMenuRequestHandled, sessions, 
     if (drag) change({ ...state, sidebarWidth: drag.width });
   };
   const navigate = (next: View) => { setView(next); setSelected([]); setPage(0); };
-  const resetFilters = () => { setSearch(""); setSource(""); setPage(0); };
-  useEffect(() => { setPage(0); setSelected([]); }, [search, source, grouping]);
+  const resetFilters = () => { setSearch(""); setSource(""); setDatePeriod("all"); setFromDate(today); setToDate(today); setPage(0); };
+  useEffect(() => { setPage(0); setSelected([]); }, [search, source, grouping, dateRange?.from, dateRange?.to]);
   const sections = useMemo(() => {
     const terms = search.normalize("NFKC").toLowerCase().trim().split(/\s+/).filter(Boolean);
     const rows = sortSessions(sessions.filter(s => (!source || s.source === source)
-      && (view.kind === "all" || view.kind === "favorites" && state.favorites.includes(s.id) || view.kind === "project" && projectFor(state, s.id)?.id === view.id)
-      && terms.every(term => `${s.title} ${s.directory} ${projectFor(state, s.id)?.name ?? ""} ${groupFor(state, s.id)?.name ?? ""}`.normalize("NFKC").toLowerCase().includes(term))), state);
+      && dateRange !== null && s.updated_at >= dateRange.from && s.updated_at < dateRange.to
+      && (view.kind === "all" || view.kind === "unassigned" && !projectFor(state, s.id) || view.kind === "project" && projectFor(state, s.id)?.id === view.id)
+      && terms.every(term => `${s.title} ${s.directory} ${projectFor(state, s.id)?.name ?? ""} ${groupFor(state, s.id)?.name ?? ""}`.normalize("NFKC").toLowerCase().includes(term))));
     let result: Section[];
-    if (currentProject && grouping === "project") result = [
+    if (currentProject && grouped) result = [
       ...currentProject.groups.map(g => ({ id: `group:${currentProject.id}:${g.id}`, name: g.name, projectId: currentProject.id, groupId: g.id, rows: rows.filter(s => groupFor(state, s.id)?.id === g.id) })),
       { id: `group:${currentProject.id}:none`, name: "Uncategorized", projectId: currentProject.id, groupId: null, rows: rows.filter(s => !groupFor(state, s.id)) },
     ];
-    else if (grouping === "project") result = [
-      ...state.projects.map(p => ({ id: `project:${p.id}`, name: p.name, projectId: p.id, groupId: null, rows: rows.filter(s => projectFor(state, s.id)?.id === p.id) })),
-      { id: "unassigned", name: "No project", projectId: null, groupId: null, rows: rows.filter(s => !projectFor(state, s.id)) },
-    ];
-    else if (view.kind === "all") result = [
-      { id: "assigned-recent", name: "Assigned to projects", rows: rows.filter(s => projectFor(state, s.id)) },
-      { id: "unassigned", name: "No project", projectId: null, groupId: null, rows: rows.filter(s => !projectFor(state, s.id)) },
-    ];
     else result = [{ id: `recent:${heading}`, name: "Recently updated", rows }];
-    return result.filter(section => section.rows.length || currentProject && grouping === "project" && !search && !source && currentProject.groups.length);
-  }, [sessions, state, view, source, search, grouping, currentProject, heading]);
+    return result.filter(section => section.rows.length || currentProject && grouped && !hasFilters && currentProject.groups.length);
+  }, [sessions, state, view, source, search, dateRange, hasFilters, grouped, currentProject, heading]);
   const total = sections.reduce((sum, section) => sum + section.rows.length, 0);
   const lastPage = Math.max(0, Math.ceil(total / PAGE_SIZE) - 1), activePage = Math.min(page, lastPage);
   let offset = 0;
@@ -130,7 +130,8 @@ export default function Sessions({ menuRequest, onMenuRequestHandled, sessions, 
     style={sidebarWidth === undefined ? undefined : { "--sw-sidebar-width": `${Math.min(sidebarWidth, maximumWidth)}px` } as CSSProperties}>
     <aside ref={sidebar} className="sw-sidebar" aria-label="Session views">
       <button className={view.kind === "all" ? "is-active" : ""} onClick={() => navigate({ kind: "all" })} aria-current={view.kind === "all" ? "page" : undefined}><History /><span>All sessions</span><small>{sessions.length}</small></button>
-      <button className={view.kind === "favorites" ? "is-active" : ""} onClick={() => navigate({ kind: "favorites" })} aria-current={view.kind === "favorites" ? "page" : undefined}><Star /><span>Favorites</span><small>{sessions.filter(s => state.favorites.includes(s.id)).length}</small></button>
+      <button className={view.kind === "unassigned" ? "is-active" : ""} onClick={() => navigate({ kind: "unassigned" })} aria-current={view.kind === "unassigned" ? "page" : undefined}
+        onDragOver={dragOver} onDragLeave={dragLeave} onDrop={event => drop(event, null, null)}><FolderMinus /><span>No project</span><small>{sessions.filter(s => !projectFor(state, s.id)).length}</small></button>
       <div className="sw-project-heading"><button onClick={() => change({ ...state, sidebarCollapsed: !state.sidebarCollapsed })} aria-expanded={!state.sidebarCollapsed} aria-controls="sw-projects">{state.sidebarCollapsed ? <ChevronRight /> : <ChevronDown />}Projects</button><button className="sw-icon" onClick={() => setDialog({ kind: "project" })} aria-label="New project" title="New project"><Plus /></button></div>
       <div id="sw-projects" hidden={state.sidebarCollapsed}>{state.projects.map(p => <button key={p.id} className={currentProject?.id === p.id ? "is-active" : ""} onClick={() => navigate({ kind: "project", id: p.id })}
         onDragOver={dragOver} onDragLeave={dragLeave} onDrop={event => drop(event, p.id, null)} aria-current={currentProject?.id === p.id ? "page" : undefined} title={p.name}>
@@ -160,28 +161,36 @@ export default function Sessions({ menuRequest, onMenuRequestHandled, sessions, 
         setSidebarWidth(width); change({ ...state, sidebarWidth: width });
       }} />
     <div className="sw-content">
-      <header className="sw-toolbar"><div className="sw-title"><h1 title={heading}>{heading}</h1><button className="sw-icon" aria-label={allCollapsed ? "Expand all groups" : "Collapse all groups"} title={allCollapsed ? "Expand all groups" : "Collapse all groups"} disabled={!sections.length}
-        onClick={() => change({ ...state, collapsed: allCollapsed ? state.collapsed.filter(id => !sections.some(s => s.id === id)) : [...new Set([...state.collapsed, ...sections.map(s => s.id)])] })}>{allCollapsed ? <ChevronsUpDown /> : <ChevronsDownUp />}</button></div>
+      <header className="sw-toolbar"><div className="sw-title"><h1 title={heading}>{heading}</h1>{grouped && <button className="sw-icon" aria-label={allCollapsed ? "Expand all groups" : "Collapse all groups"} title={allCollapsed ? "Expand all groups" : "Collapse all groups"} disabled={!sections.length}
+        onClick={() => change({ ...state, collapsed: allCollapsed ? state.collapsed.filter(id => !sections.some(s => s.id === id)) : [...new Set([...state.collapsed, ...sections.map(s => s.id)])] })}>{allCollapsed ? <ChevronsUpDown /> : <ChevronsDownUp />}</button>}</div>
         <div className="sw-filters">{currentProject && <button onClick={() => setDialog({ kind: "group", projectId: currentProject.id })}><Plus /> New group</button>}
           <label className="sw-search"><Search /><input ref={searchInput} type="search" aria-label="Search sessions" placeholder="Search sessions…" maxLength={200} value={search} onChange={e => setSearch(e.target.value)} /></label>
           <select aria-label="Session agent" value={source} onChange={e => setSource(e.target.value)}><option value="">All agents</option><option value="codex">Codex</option><option value="opencode">OpenCode</option><option value="opencode2">OpenCode 2</option><option value="claude">Claude Code</option></select>
-          <select aria-label="Group sessions by" value={grouping} onChange={e => setGrouping(e.target.value)}><option value="project">{currentProject ? "Group" : "Project"}</option><option value="recent">Last updated</option></select>
+          <select aria-label="Session updated date" title="Filter by last update (local time)" value={datePeriod} onChange={e => setDatePeriod(e.target.value as SessionDatePeriod)}>
+            <option value="all">All dates</option><option value="today">Today</option><option value="3">Last 3 days</option><option value="7">Last 7 days</option><option value="custom">Custom range</option>
+          </select>
+          {datePeriod === "custom" && <div className="sw-date-range" role="group" aria-label="Custom session dates">
+            <label>From <input type="date" aria-label="Updated from" max={toDate || undefined} value={fromDate} onChange={e => setFromDate(e.target.value)} /></label>
+            <label>To <input type="date" aria-label="Updated through, inclusive" min={fromDate || undefined} value={toDate} onChange={e => setToDate(e.target.value)} /></label>
+            {!dateRange && <span className="sw-date-error" role="alert">Enter a valid date range.</span>}
+          </div>}
+          {currentProject && <select aria-label="Group sessions by" value={grouping} onChange={e => setGrouping(e.target.value)}><option value="project">Group</option><option value="recent">Last updated</option></select>}
         </div>
       </header>
       {(error || failure) && <div className="sw-error" role="alert">{failure ?? "Unable to refresh sessions. Your saved organization is unchanged."}<button onClick={() => { setFailure(null); onRetry(); }}>Retry</button></div>}
       {notice && <div className="sw-notice" role="status">{notice}{undo && <button onClick={() => { if (change({ ...state, assignments: undo })) { setUndo(null); setNotice("Move undone"); } }}>Undo</button>}<button className="sw-icon" aria-label="Dismiss notice" onClick={() => { setNotice(""); setUndo(null); }}><X /></button></div>}
-      {!!selected.length && <div className="sw-batch"><strong>{selected.length} selected</strong><button aria-haspopup="menu" aria-expanded={moveMenu?.batch ?? false} onClick={event => toggleMoveMenu(selected, event.currentTarget, true)}><Folder /> Move to…</button><button onClick={() => { if (change({ ...state, favorites: [...new Set([...state.favorites, ...selected])] })) setSelected([]); }}><Star /> Favorite</button><button className="sw-icon" aria-label="Clear selection" onClick={() => setSelected([])}><X /></button></div>}
+      {!!selected.length && <div className="sw-batch"><strong>{selected.length} selected</strong><button aria-haspopup="menu" aria-expanded={moveMenu?.batch ?? false} onClick={event => toggleMoveMenu(selected, event.currentTarget, true)}><Folder /> Move to…</button><button className="sw-icon" aria-label="Clear selection" onClick={() => setSelected([])}><X /></button></div>}
       <div className="sw-column-labels" aria-hidden="true"><span>Session</span><div><span>Worked</span></div><span>Updated</span><i /></div>
       <div className="sw-list" aria-busy={pending && !sessions.length}>
         {visibleSections.map(section => <section className="sw-section" key={section.id}>
-          <button className="sw-section-heading" aria-expanded={!state.collapsed.includes(section.id)} aria-controls={`sw-section-${section.id}`} onClick={() => collapse(section.id)}
+          {grouped && <button className="sw-section-heading" aria-expanded={!state.collapsed.includes(section.id)} aria-controls={`sw-section-${section.id}`} onClick={() => collapse(section.id)}
             onDragOver={section.projectId !== undefined ? dragOver : undefined} onDragLeave={dragLeave} onDrop={section.projectId !== undefined ? event => drop(event, section.projectId ?? null, section.groupId ?? null) : undefined}>
             {state.collapsed.includes(section.id) ? <ChevronRight /> : <ChevronDown />}<Folder /><span>{section.name}</span><small>{section.count}</small>
-          </button>
-          <div id={`sw-section-${section.id}`} hidden={state.collapsed.includes(section.id)}>
+          </button>}
+          <div id={`sw-section-${section.id}`} hidden={grouped && state.collapsed.includes(section.id)}>
             {!section.count && <p className="sw-group-empty">Move sessions here</p>}
             {section.rows.map(session => {
-              const card = cards.get(session.id), favorite = state.favorites.includes(session.id);
+              const card = cards.get(session.id);
               const status = card ? card.column === "running" ? "Running" : card.column === "attention" ? "Needs attention" : "Idle" : "Not on board";
               return <div className={`sw-row ${selected.includes(session.id) || selectedId === session.id ? "is-selected" : ""}`} key={session.id} draggable
                 onDragStart={event => { dragIds.current = selected.includes(session.id) ? selected : [session.id]; event.dataTransfer.setData("text/plain", JSON.stringify(dragIds.current)); event.dataTransfer.effectAllowed = "move"; }}
@@ -194,13 +203,12 @@ export default function Sessions({ menuRequest, onMenuRequestHandled, sessions, 
                 <time className="sw-updated" title={new Date(session.updated_at).toLocaleString("en-US")}>{updated(session.updated_at)}</time>
                 <button className={`sw-icon sw-move${moveMenu?.ids[0] === session.id && !moveMenu.batch ? " is-open" : ""}`} aria-label={`Move ${session.title}`} title="Move to project or group" aria-haspopup="menu"
                   aria-expanded={moveMenu?.ids[0] === session.id && !moveMenu.batch} onClick={event => toggleMoveMenu([session.id], event.currentTarget)}><Folder /></button>
-                <button className={`sw-icon sw-star ${favorite ? "is-favorite" : ""}`} aria-label={`Favorite ${session.title}`} aria-pressed={favorite} title={favorite ? "Remove favorite" : "Add favorite"} onClick={() => change({ ...state, favorites: favorite ? state.favorites.filter(id => id !== session.id) : [...state.favorites, session.id] })}><Star /></button>
                 {onResume && <button className="sw-icon sw-resume" aria-label={`Resume ${session.title}`} title={`Resume in ${sourceName(session.source)}`} onClick={() => onResume(session.id, session.directory)}><SquareTerminal /></button>}
               </div>;
             })}
           </div>
         </section>)}
-        {!sections.length && <div className="sw-empty"><Folder /><h2>{pending ? "Loading sessions…" : error ? "Sessions unavailable" : search || source ? "No matching sessions" : view.kind === "favorites" ? "No favorites yet" : "No sessions"}</h2><p>{search || source ? "Try another search or agent." : view.kind === "favorites" ? "Star a session to find it here." : currentProject ? "Assign sessions from All sessions using Move to…." : "Sessions appear here after using OpenCode, OpenCode 2, Codex, or Claude Code."}</p>{(search || source) && <button onClick={resetFilters}>Clear filters</button>}{currentProject && !search && !source && <button onClick={() => navigate({ kind: "all" })}>All sessions</button>}</div>}
+        {!sections.length && <div className="sw-empty"><Folder /><h2>{pending ? "Loading sessions…" : error ? "Sessions unavailable" : hasFilters ? "No matching sessions" : view.kind === "unassigned" ? "No sessions without a project" : "No sessions"}</h2><p>{hasFilters ? "Try another search, agent, or date range." : view.kind === "unassigned" ? "Sessions without a project appear here. Use Move to… to remove a session from its project." : currentProject ? "Assign sessions from All sessions using Move to…." : "Sessions appear here after using OpenCode, OpenCode 2, Codex, or Claude Code."}</p>{hasFilters && <button onClick={resetFilters}>Clear filters</button>}{currentProject && !hasFilters && <button onClick={() => navigate({ kind: "all" })}>All sessions</button>}</div>}
       </div>
       <footer className="sw-footer"><span>{total} sessions{pending && sessions.length ? " · Updating…" : ""}</span>{lastPage > 0 && <div><button aria-label="Previous sessions" disabled={activePage === 0} onClick={() => setPage(activePage - 1)}>‹</button><span>{activePage + 1} / {lastPage + 1}</span><button aria-label="Next sessions" disabled={activePage === lastPage} onClick={() => setPage(activePage + 1)}>›</button></div>}<span className="sw-footer-hint">{currentProject ? "Drag to a group to organize" : "Drag to a project to move"}</span></footer>
     </div>
