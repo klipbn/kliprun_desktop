@@ -1,9 +1,9 @@
 import { QUOTA_PROVIDERS, type ProviderQuota, type QuotaProvider } from "@shared/quota";
-import type { StatsDashboardPayload, StatsFilters } from "@shared/usage";
-import { parseFilters, serializeFilters } from "../statistics/filters";
+import type { StatsDashboardPayload, StatsFilters, StatsTokenBucket } from "@shared/usage";
+import { parseFilters, serializeFilters, dateRange, dateText } from "../statistics/filters";
 import { tone } from "./format";
 
-export type UsagePeriod = "today" | "7" | "30" | "all";
+export type UsagePeriod = "today" | "7" | "30" | "all" | "custom";
 export const USAGE_PERIODS: Array<{ key: UsagePeriod; label: string }> = [{ key: "today", label: "Today" }, { key: "7", label: "Last 7 days" }, { key: "30", label: "Last 30 days" }, { key: "all", label: "All time" }];
 
 export function providerView(quota: ProviderQuota | undefined, error: string | undefined, pending: boolean, now: number) {
@@ -45,4 +45,36 @@ export function navigateStatistics(href: string) {
 export function hasTokenCoverage(data: StatsDashboardPayload): boolean {
   return data.summary.calls > 0 || data.summary.tokens.total > 0 || data.sources.some(source =>
     (!data.filters.sources.length || data.filters.sources.includes(source.source)) && source.state === "ready");
+}
+
+export type UsageActivityMode = "daily" | "weekly" | "cumulative";
+export interface UsageActivityRow extends StatsTokenBucket { value: number; countedCalls: number; rangeFrom: number }
+export function usageActivityRows(activity: StatsDashboardPayload["token_activity"], mode: UsageActivityMode, metric: keyof StatsTokenBucket["tokens"], now: number): UsageActivityRow[] {
+  const rows = (mode === "weekly" ? activity.weekly : activity.daily).filter(row => row.from < now);
+  let value = 0, calls = 0;
+  return rows.map(row => {
+    value += row.tokens[metric]; calls += row.calls;
+    return { ...row, value: mode === "cumulative" ? value : row.tokens[metric], countedCalls: mode === "cumulative" ? calls : row.calls, rangeFrom: mode === "cumulative" ? rows[0].from : row.from };
+  });
+}
+export function activityCalendar(rows: UsageActivityRow[], mode: UsageActivityMode) {
+  const weekly = mode === "weekly";
+  const offset = weekly || !rows.length ? 0 : (new Date(`${rows[0].key}T12:00:00Z`).getUTCDay() + 6) % 7;
+  const cells: Array<UsageActivityRow | null> = [...Array<null>(offset).fill(null), ...rows];
+  const columns = weekly ? rows.length : Math.ceil(cells.length / 7);
+  if (!weekly) while (cells.length < columns * 7) cells.push(null);
+  const labels = new Map<number, { key: string; at: number; column: number }>();
+  let previous = "";
+  rows.forEach((row, index) => {
+    const key = row.key.slice(0, 7), column = weekly ? index : Math.floor((offset + index) / 7);
+    if (key !== previous) labels.set(column, { key, column, at: row.from });
+    previous = key;
+  });
+  return { cells, columns, months: [...labels.values()] };
+}
+export function annualUsageFilters(filters: StatsFilters, now: number): StatsFilters {
+  const end = dateText(now, filters.timezone), [year, month, day] = end.split("-").map(Number);
+  const lastDay = new Date(Date.UTC(year - 1, month, 0)).getUTCDate();
+  const start = new Date(Date.UTC(year - 1, month - 1, Math.min(day, lastDay) + 1)).toISOString().slice(0, 10);
+  return { ...filters, ...dateRange(start, end, filters.timezone)!, period: "custom", granularity: "day" };
 }

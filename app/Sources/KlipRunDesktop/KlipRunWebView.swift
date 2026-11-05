@@ -29,6 +29,8 @@ struct KlipRunWebView: NSViewRepresentable {
         configuration.userContentController.add(context.coordinator, name: "desktopAction")
         configuration.userContentController.add(context.coordinator, name: "exportStatistics")
         configuration.userContentController.add(context.coordinator, name: "gitRepository")
+        configuration.userContentController.add(context.coordinator, name: "usageExpanded")
+        configuration.userContentController.addUserScript(WKUserScript(source: UsageStripPreferences().webScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         configuration.userContentController.add(context.coordinator, name: "gitWorkspace")
         configuration.userContentController.addUserScript(WKUserScript(source: GitWorkspace().webScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
         configuration.userContentController.add(context.coordinator, name: "repositoryFile")
@@ -68,6 +70,7 @@ struct KlipRunWebView: NSViewRepresentable {
         webView.configuration.userContentController.removeScriptMessageHandler(forName: "desktopAction")
         webView.configuration.userContentController.removeScriptMessageHandler(forName: "exportStatistics")
         webView.configuration.userContentController.removeScriptMessageHandler(forName: "gitRepository")
+        webView.configuration.userContentController.removeScriptMessageHandler(forName: "usageExpanded")
         webView.configuration.userContentController.removeScriptMessageHandler(forName: "gitWorkspace")
         webView.configuration.userContentController.removeScriptMessageHandler(forName: "repositoryFile")
         webView.configuration.userContentController.removeScriptMessageHandler(forName: "workflowAction")
@@ -143,6 +146,17 @@ struct KlipRunWebView: NSViewRepresentable {
                 userContentController.removeAllUserScripts()
                 scripts.forEach(userContentController.addUserScript)
                 userContentController.addUserScript(WKUserScript(source: "window.kliprunGitRepository = \(literal);", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+            } else if message.name == "usageExpanded",
+                      message.frameInfo.isMainFrame,
+                      message.frameInfo.securityOrigin.host == "127.0.0.1",
+                      message.frameInfo.securityOrigin.port == loadedBaseURL?.port,
+                      let expanded = message.body as? Bool {
+                let preferences = UsageStripPreferences()
+                preferences.setExpanded(expanded)
+                let scripts = userContentController.userScripts.filter { !$0.source.hasPrefix("window.kliprunUsageExpanded = ") }
+                userContentController.removeAllUserScripts()
+                scripts.forEach(userContentController.addUserScript)
+                userContentController.addUserScript(WKUserScript(source: preferences.webScript, injectionTime: .atDocumentStart, forMainFrameOnly: true))
             } else if message.name == "gitWorkspace",
                       let body = message.body as? [String: Any], GitWorkspace().set(body) {
                 let scripts = userContentController.userScripts.filter { !$0.source.hasPrefix("window.kliprunGitWorkspace = ") }
