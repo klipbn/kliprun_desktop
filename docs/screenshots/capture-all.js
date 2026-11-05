@@ -10,7 +10,7 @@ async (page, directory = "docs/screenshots", base = "http://127.0.0.1:18796") =>
     await page.goto(`${base}${path}`);
     if (!path.startsWith("/__demo/")) {
       await page.locator('[data-testid="version"]').waitFor();
-      if ((await page.locator('[data-testid="version"]').innerText()) !== "v0.0.37") throw new Error("Build the 0.0.37 client before capturing.");
+      if ((await page.locator('[data-testid="version"]').innerText()) !== "v0.0.38") throw new Error("Build the 0.0.38 client before capturing.");
     }
   }
   async function save(name) {
@@ -53,11 +53,11 @@ async (page, directory = "docs/screenshots", base = "http://127.0.0.1:18796") =>
     await save("statistics-weekly");
     await visit("/usage", 1600, 1600);
     await page.getByTestId("usage-total-tokens").waitFor();
-    await page.locator(".usage-task-open").first().waitFor();
-    await page.locator('.usage-provider[data-provider="kimi"] .usage-balance').waitFor();
-    await page.getByText("Checking providers…", { exact: true }).waitFor({ state: "hidden" });
-    const providers = await page.locator(".usage-provider h2").allTextContents();
-    if (providers.join("|") !== "OpenAI · OpenCode|OpenAI · Codex|Claude Code|Z.ai|Kimi") throw new Error(`Unexpected providers: ${providers}`);
+    await page.locator(".usage-heat-cell[data-value]").first().waitFor();
+    await page.locator('.usage-provider-grid .status-quota[data-provider="kimi"] .status-quota-percent').first().waitFor();
+    await page.locator('.usage-provider-grid[data-pending="false"]').waitFor();
+    const providers = await page.locator(".usage-provider-grid .status-quota-name").allTextContents();
+    if (providers.join("|") !== "OpenAI OC|Codex|Claude|Z.ai|Kimi") throw new Error(`Unexpected providers: ${providers}`);
     await save("usage");
     await visit("/", 1600, 1000);
     await page.locator('[data-testid="card-ses_demo_search"]').waitFor();

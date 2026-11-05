@@ -4,6 +4,23 @@ Notable changes to KlipRun Desktop are recorded here. Versions use [Semantic Ver
 
 ## [Unreleased]
 
+## [0.0.38] - 2026-11-05
+
+### Added
+
+- Add Daily / Weekly / Cumulative views to the Usage chart and a 12-month token activity calendar, with linked agent filters, inclusive custom dates, and day/model/project drilldowns. Token composition and data notes open on demand.
+- Filter Sessions by last update: Today, Last 3 days, Last 7 days, or an inclusive custom date range in local time, combined with search and agent filters.
+
+### Changed
+
+- Put current plan limits first in Usage, followed by a compact token total, the chart and calendar, and separate Sources / Top models / Top projects cards. Remove duplicated overview panels and task-ranking requests.
+- Expand the bottom Usage strip into compact cards with paired rings for remaining allowance and time until reset. Keep 5-hour and weekly rows aligned across providers, including weekly-only Codex; omit monthly windows. The chevron before the app version expands or collapses the right-aligned strip, and the chosen state survives restarts.
+- Show All sessions as one list sorted by latest update, add No project directly below it with the same ordering, and remove Favorites and star buttons. Project views retain their groups.
+
+### Fixed
+
+- Wrap long session titles in the shared details panel opened from Kanban or Office, including unbroken names, while keeping header controls visible.
+
 ## [0.0.37] - 2026-11-03
 
 ### Fixed
