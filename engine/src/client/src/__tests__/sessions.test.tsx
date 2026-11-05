@@ -19,7 +19,21 @@ test("Sessions shows complete local update times for both recent and older sessi
   expect(html).toMatch(/<time[^>]*>2026-10-16 18:30<\/time>/);
   expect(html).toMatch(/<time[^>]*>2026-10-18 00:05<\/time>/);
   expect(html).toContain("Worked");
+  expect(html).not.toContain('class="sw-section-heading"');
+  expect(html).not.toContain('aria-label="Favorite');
   expect(html).not.toContain("Context");
   expect(html).not.toContain("Top model");
   expect(html).not.toContain("example-model");
+});
+
+test("All sessions is a flat list with a No project view and no favorite controls", () => {
+  const html = renderToStaticMarkup(<Sessions sessions={[]}
+    cards={new Map()} pending={false} error={null} selectedId={null}
+    onRetry={() => {}} onSelect={() => {}} />);
+  expect(html).toContain("No project");
+  expect(html).toContain('aria-label="Session updated date"');
+  for (const label of ["Today", "Last 3 days", "Last 7 days", "Custom range"]) expect(html).toContain(label);
+  expect(html).not.toContain("Favorites");
+  expect(html).not.toContain('aria-label="Group sessions by"');
+  expect(html).not.toContain('aria-label="Collapse all groups"');
 });

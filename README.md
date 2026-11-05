@@ -7,7 +7,15 @@ A macOS app for running and watching AI coding agents — **OpenCode**, **OpenCo
 - **Office** — the same sessions as characters in a pixel-art office.
 - **Workflow** — chain agents into plan → implement → review pipelines.
 - **Git** — browse and edit repository files, review diffs, commit.
-- **Sessions, Usage, Statistics** — searchable history, provider limits, and token usage.
+- **Sessions, Usage, Statistics** — searchable history, provider limits, and token usage. Click the chevron before the version in the bottom status bar to show a separate provider strip aligned to the right, with paired rings for remaining limits and time until reset; hide it to restore compact limits. The expanded state is remembered locally.
+
+The Usage page puts current plan limits first, followed by a compact token total, Daily / Weekly / Cumulative charts and a 12-month activity calendar. Both visualizations share their agent filter; periods, calendar cells and model/project rankings narrow recorded history without changing provider limits. Sources, Top models and Top projects each have their own card. Token composition and data notes open on demand.
+
+The expanded strip shows 5-hour and weekly limits together. Missing windows keep their row aligned with other providers; monthly limits are omitted from the strip.
+
+Long session titles wrap in the details panel opened from Kanban or Office.
+
+In Sessions, **All sessions** and **No project** show flat lists sorted by last update. Individual projects retain their groups. Filter sessions by their last update with Today, Last 3 days, Last 7 days, or an inclusive custom date range in local time.
 
 ## Screenshots
 
@@ -31,7 +39,7 @@ A macOS app for running and watching AI coding agents — **OpenCode**, **OpenCo
 
 Requires an **Apple Silicon Mac with macOS 13 or later**.
 
-1. Download `KlipRun-0.0.37-macos-arm64.zip` from the [latest release](https://github.com/klipbn/kliprun_desktop/releases/latest).
+1. Download `KlipRun-0.0.38-macos-arm64.zip` from the [latest release](https://github.com/klipbn/kliprun_desktop/releases/latest).
 2. Unzip it and move `KlipRun.app` to **Applications**.
 3. Open the app. If macOS blocks it, go to **System Settings → Privacy & Security → Open Anyway** (the build is signed locally, not notarized).
 

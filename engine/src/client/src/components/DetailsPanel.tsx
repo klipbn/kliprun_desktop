@@ -316,8 +316,8 @@ export function DetailsPanel({ sessionId, onClose, onHide }: Props) {
           event.preventDefault();
           setPanelWidth(resizedDetailsWidth(panelWidth, 0, event.key === "ArrowLeft" ? -20 : 20, window.innerWidth));
         }} />}
-      <div className="shrink-0 flex items-center gap-2 px-3 py-2 border-b border-border">
-        <h2 className="text-sm font-medium truncate flex-1 text-white" title={detail?.title ?? sessionId}>
+      <div className="shrink-0 flex items-start gap-2 px-3 py-2 border-b border-border">
+        <h2 className="text-sm font-medium whitespace-pre-wrap break-words min-w-0 flex-1 text-white" title={detail?.title ?? sessionId}>
           {detail?.title ?? sessionId}
         </h2>
         {detail && <span className="inline-flex items-center gap-1 text-[10px] text-text-secondary shrink-0">

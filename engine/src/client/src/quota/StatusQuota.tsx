@@ -1,5 +1,7 @@
-import { QUOTA_LABELS, QUOTA_PROVIDERS, type ProviderQuota, type QuotaProvider } from "@shared/quota";
-import { countdown, date, percent, retryHint, tone } from "./format";
+import { useState } from "react";
+import { ChevronDown, ChevronUp } from "lucide-react";
+import { QUOTA_PROVIDERS, type ProviderQuota, type QuotaProvider } from "@shared/quota";
+import { QuotaProviderCard, quotaWindowsFor } from "./QuotaCard";
 import "./status-quota.css";
 
 type Props = {
@@ -11,40 +13,34 @@ type Props = {
   onOpen: () => void;
 };
 
-const labels = { openai: "OpenAI OC", codex: "Codex", claude: "Claude", zai: "Z.ai", kimi: "Kimi" };
-const order = { fiveHour: 0, weekly: 1, monthly: 2, period: 3 };
-const windows = { fiveHour: "5h", weekly: "7d", monthly: "Month", period: "Period" };
-
+type UsageHost = { kliprunUsageExpanded?: boolean; webkit?: { messageHandlers?: { usageExpanded?: { postMessage: (expanded: boolean) => void } } } };
+const usageHost = (): UsageHost => typeof window === "undefined" ? {} : window as UsageHost;
 export function StatusQuota({ quotas, errors, pending, now, onOpen, providers: selected = QUOTA_PROVIDERS }: Props) {
+  const [expanded, setExpanded] = useState(() => {
+    if (typeof usageHost().kliprunUsageExpanded === "boolean") return usageHost().kliprunUsageExpanded!;
+    try { return localStorage.getItem("kliprun.usage.expanded") === "true"; } catch { return false; }
+  });
+  const toggle = () => {
+    const next = !expanded;
+    setExpanded(next);
+    const host = usageHost();
+    host.kliprunUsageExpanded = next;
+    host.webkit?.messageHandlers?.usageExpanded?.postMessage(next);
+    try { localStorage.setItem("kliprun.usage.expanded", String(next)); } catch { /* Storage unavailable. */ }
+  };
   if (!selected.length) return null;
   const providers = selected.filter(id => quotas[id] && quotas[id]!.status !== "not_configured");
   if (!providers.length) return <button type="button" className="status-quota-empty" onClick={onOpen}>
     {pending.length ? "Checking limits…" : "Usage"}
   </button>;
-  return <div className="status-quotas" aria-label="Subscription limits remaining">
-    {providers.slice(0, 6).map(provider => {
-      const quota = quotas[provider]!;
-      const cached = quota.status === "stale" || Boolean(errors[provider]);
-      const due = quota.limits.some(limit => limit.reset_at !== null && limit.reset_at <= now);
-      const live = quota.status === "ready" && !cached && !due;
-      const status = cached ? "Cached" : due ? "Reset pending" : quota.status === "sign_in_required" ? "Sign in required" : !live ? "Unavailable" : "";
-      const limits = [...quota.limits].sort((a, b) => order[a.kind] - order[b.kind]);
-      const details = [QUOTA_LABELS[provider], status, ...limits.map(limit => `${limit.label}: ${percent(limit.remaining_percent)}% remaining · ${limit.reset_at === null ? "Reset time unavailable" : limit.reset_at <= now ? "Reset pending" : `Resets in ${countdown(limit.reset_at, now)} (${date(limit.reset_at)})`}`), retryHint(quota.retry_at, now), errors[provider] ?? quota.message].filter(Boolean).join("\n");
-      return <button type="button" key={provider} className="status-quota" title={details}
-        aria-label={`${QUOTA_LABELS[provider]}${status ? ` · ${status}` : ""}. Open Usage`} onClick={onOpen}>
-        <span className="status-quota-name">{labels[provider]}{status && <small>{status}</small>}</span>
-        <span className="status-quota-limits">
-          {limits.length ? limits.map((limit, index) => <span className="status-quota-window" key={`${limit.kind}-${index}`} data-tone={live ? tone(limit.remaining_percent) : "unknown"}>
-            <span className="status-quota-period">{windows[limit.kind]}</span>
-            <span className="status-quota-track" role="meter" aria-label={`${QUOTA_LABELS[provider]} ${limit.label}: ${percent(limit.remaining_percent)}% remaining`}
-              aria-valuemin={0} aria-valuemax={100} aria-valuenow={limit.remaining_percent}>
-              <span style={{ width: `${limit.remaining_percent}%` }} />
-            </span>
-            <span className="status-quota-percent">{percent(limit.remaining_percent)}%</span>
-          </span>) : <span className="status-quota-unknown">—</span>}
-        </span>
-      </button>;
-    })}
-    {providers.length > 6 && <button type="button" className="status-quota-empty" onClick={onOpen} aria-label={`${providers.length - 6} more providers. Open Usage`}>+{providers.length - 6}</button>}
-  </div>;
+  const rows = quotaWindowsFor(providers.map(provider => quotas[provider]));
+  return <>
+    <div className={`status-quotas${expanded ? " status-quotas-expanded" : ""}`} id={expanded ? "status-usage-details" : undefined} aria-label="Subscription limits remaining">
+      {providers.map(provider => <QuotaProviderCard key={provider} provider={provider} quota={quotas[provider]} error={errors[provider]} pending={pending.includes(provider)} now={now} rows={rows} expanded={expanded} onOpen={onOpen} />)}
+    </div>
+    <button type="button" className="status-usage-toggle" aria-expanded={expanded} aria-controls={expanded ? "status-usage-details" : undefined}
+      aria-label={expanded ? "Hide usage details" : "Show usage details"} title={expanded ? "Hide usage details" : "Show usage details"} onClick={toggle}>
+      {expanded ? <ChevronDown size={14} aria-hidden="true" /> : <ChevronUp size={14} aria-hidden="true" />}
+    </button>
+  </>;
 }

@@ -1,3 +1,18 @@
+import { browserTimezone, calendarPeriod, dateRange } from "../statistics/filters";
+
+export type SessionDatePeriod = "all" | "today" | "3" | "7" | "custom";
+export function sessionUpdatedRange(period: SessionDatePeriod, now: number, from = "", to = ""): { from: number; to: number } | null {
+  if (period === "all") return { from: -Infinity, to: Infinity };
+  const timezone = browserTimezone();
+  if (period === "custom") return dateRange(from, to, timezone);
+  if (period === "3") {
+    const start = new Date(now);
+    start.setDate(start.getDate() - 2);
+    return { from: calendarPeriod("today", start.getTime(), timezone).from, to: calendarPeriod("today", now, timezone).to };
+  }
+  return calendarPeriod(period, now, timezone);
+}
+
 export interface SessionGroup { id: string; name: string }
 export interface SessionProject extends SessionGroup { groups: SessionGroup[] }
 export interface SessionAssignment { projectId: string; groupId: string | null }
@@ -72,8 +87,8 @@ export function moveSessions(state: SessionWorkspace, ids: string[], projectId: 
   }
   return { ...state, assignments };
 }
-export function sortSessions<T extends { id: string; updated_at: number }>(rows: T[], state: SessionWorkspace): T[] {
-  return [...rows].sort((a, b) => Number(!!projectFor(state, b.id)) - Number(!!projectFor(state, a.id)) || b.updated_at - a.updated_at || a.id.localeCompare(b.id));
+export function sortSessions<T extends { id: string; updated_at: number }>(rows: T[]): T[] {
+  return [...rows].sort((a, b) => b.updated_at - a.updated_at || a.id.localeCompare(b.id));
 }
 type WorkspaceHost = { kliprunSessionWorkspace?: unknown; webkit?: { messageHandlers?: { sessionWorkspace?: { postMessage: (value: SessionWorkspace) => void } } } };
 type WorkspaceStorage = Pick<Storage, "getItem" | "setItem">;

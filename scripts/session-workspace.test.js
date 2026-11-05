@@ -1,4 +1,4 @@
-async (page, base = "http://127.0.0.1:19876") => {
+async (page, base = "http://127.0.0.1:18839") => {
   const context = await page.context().browser().newContext({ viewport: { width: 1440, height: 900 } });
   const p = await context.newPage(), errors = [];
   p.on('pageerror', error => errors.push(error.message));
@@ -14,7 +14,17 @@ async (page, base = "http://127.0.0.1:19876") => {
     await p.goto(`${base}/sessions`);
     await p.getByRole('button', { name: 'New project', exact: true }).waitFor();
     await p.waitForFunction(() => document.querySelectorAll('.sw-row').length === 7);
-    check(await section('No project').locator('.sw-row').count() === 7, 'Initially unassigned');
+    check(await p.locator('.sw-section-heading').count() === 0, 'All sessions is flat');
+    check(await p.getByLabel('Group sessions by', { exact: true }).count() === 0, 'No grouping control in All sessions');
+    check((await p.locator('.sw-sidebar>button span').allTextContents()).join('|') === 'All sessions|No project', 'Sidebar views');
+    check(await p.getByRole('button', { name: /^Favorite / }).count() === 0, 'No favorite buttons');
+    const catalog = await (await p.request.get(`${base}/api/session-catalog`)).json();
+    const expectedTitles = catalog.sessions.slice().sort((a,b) => b.updated_at-a.updated_at || a.id.localeCompare(b.id)).map(s=>s.title);
+    const titles = () => p.locator('.sw-session-title>span').allTextContents();
+    check(JSON.stringify(await titles()) === JSON.stringify(expectedTitles), 'All sessions newest first');
+    await view('No project'); check(await p.locator('.sw-row').count() === 7, 'Initially unassigned');
+    check(await p.locator('.sw-section-heading').count() === 0, 'No project is flat');
+    await view('All sessions');
     const text = await row('Implement search API').innerText();
     check(text.includes('10h 59m') && !text.includes('42%') && !text.includes('glm-5.3'), 'Worked without context or model');
     check((await p.locator('.sw-column-labels').innerText()).replace(/\s+/g, ' ').trim() === 'Session Worked Updated', 'Session columns');
@@ -39,15 +49,40 @@ async (page, base = "http://127.0.0.1:19876") => {
     await row('Refine onboarding UI').dragTo(section('Work').locator('.sw-section-heading')); await click('Dismiss notice');
     await section('Research').locator('.sw-section-heading').click(); check(!await row('Review database migration').isVisible(), 'Collapse');
     await section('Research').locator('.sw-section-heading').focus(); await p.keyboard.press('Enter'); check(await row('Review database migration').isVisible(), 'Keyboard expand');
-    await click('Favorite Draft release notes'); await view('Favorites'); check(await p.locator('.sw-row').count() === 1, 'Favorites');
+    check(await p.getByRole('button', { name: /^Favorite/ }).count() === 0, 'Favorite controls removed');
     await p.reload(); await p.getByRole('button', { name: 'New project', exact: true }).waitFor();
     await view('aurora'); check(await section('Research').locator('.sw-row').count() === 2, 'Groups persist');
     await create('project', 'atlas'); await view('All sessions');
     await click('Move Implement search API'); await p.keyboard.press('Escape'); check(await p.getByRole('menu').count() === 0, 'Escape closes the move menu');
     check(await p.evaluate(() => document.activeElement?.getAttribute('aria-label')) === 'Move Implement search API', 'Focus returns to the folder button');
     await click('Move Implement search API'); await p.getByRole('menuitemradio', { name: 'atlas', exact: true }).click(); await click('Dismiss notice');
-    check(await section('No project').locator('.sw-row').count() === 2, 'No project retained');
-    check((await p.locator('.sw-section').last().innerText()).includes('No project'), 'No project last');
+    check(JSON.stringify(await titles()) === JSON.stringify(expectedTitles), 'Assignments do not reorder All sessions');
+    check(await p.locator('.sw-section-heading').count() === 0, 'No project headers in All sessions');
+    await view('No project');
+    check(await p.locator('.sw-row').count() === 2, 'No project filters assigned sessions');
+    check(await p.getByLabel('Group sessions by', { exact: true }).count() === 0, 'No grouping in No project');
+    const expectedUnassigned = catalog.sessions.filter(s => !['Implement search API','Review database migration','Investigate flaky tests','Refine onboarding UI','Draft release notes'].includes(s.title)).sort((a,b)=>b.updated_at-a.updated_at || a.id.localeCompare(b.id)).map(s=>s.title);
+    check(JSON.stringify(await titles()) === JSON.stringify(expectedUnassigned), 'No project newest first');
+    for (const name of ['All sessions', 'No project']) {
+      await view(name);
+      for (const width of [1440, 600]) {
+        await p.setViewportSize({width,height:850});
+        check(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth), `${name} page width ${width}`);
+        check(await p.locator('.sw-list').evaluate(el=>el.scrollWidth<=el.clientWidth), `${name} list width ${width}`);
+        check(await p.locator('.sw-section-heading').count()===0, `${name} stays flat at ${width}`);
+      }
+    }
+    await p.screenshot({path:'/private/tmp/kliprun-sessions-no-project-small.png'});
+    await p.setViewportSize({width:1440,height:900});
+    for (const title of expectedUnassigned) await p.getByRole('checkbox', {name:`Select ${title}`,exact:true}).check();
+    await click('Move to…'); await p.getByRole('menuitemradio', {name:'atlas',exact:true}).click();
+    check(await p.getByText('No sessions without a project', {exact:true}).isVisible(), 'No project empty state');
+    await click('Undo'); check(await p.locator('.sw-row').count()===2, 'Undo repopulates No project');
+    await view('atlas');
+    await row('Implement search API').dragTo(p.locator('.sw-sidebar>button').filter({hasText:'No project'}));
+    await view('No project'); check(await p.locator('.sw-row').count() === 3, 'Drop on No project removes assignment');
+    await click('Undo'); check(await p.locator('.sw-row').count() === 2, 'Undo restores project assignment');
+    await view('All sessions');
     await p.getByLabel('Search sessions', { exact: true }).fill('cache'); check(await p.locator('.sw-row').count() === 1, 'Search');
     await p.getByLabel('Session agent', { exact: true }).selectOption('opencode'); check(await p.getByText('No matching sessions', {exact:true}).isVisible(), 'Empty filter'); await click('Clear filters');
     for (const [i,path] of ['/sessions','/','/office','/git','/workflow','/usage','/stats'].entries()) {
@@ -77,9 +112,14 @@ async (page, base = "http://127.0.0.1:19876") => {
     await p.route('**/api/session-catalog',route=>route.fulfill({json:extended})); await p.reload(); await p.getByRole('button',{name:'Next sessions',exact:true}).waitFor();
     check(await p.locator('.sw-row').count()===100,'Bounded rendering');
     await p.getByLabel('Search sessions',{exact:true}).fill('Fictional archive 204'); check(await p.locator('.sw-row').count()===1,'Search beyond first page');
-    await click('Favorite Fictional archive 204'); await p.getByLabel('Search sessions',{exact:true}).fill(''); await view('Favorites'); check(await row('Fictional archive 204').isVisible(),'Favorite beyond first page');
+    await view('No project'); check(await row('Fictional archive 204').isVisible(),'No project search beyond first page');
+    await p.getByLabel('Search sessions',{exact:true}).fill('');
+    check(await p.locator('.sw-row').count()===100,'No project paginated');
+    await click('Next sessions'); check(await p.locator('.sw-row').count()===100,'No project next page');
+    await p.getByLabel('Search sessions',{exact:true}).fill('Fictional archive 0');
+    check(await row('Fictional archive 0').isVisible(),'No project search resets pagination');
     await p.unroute('**/api/session-catalog'); await p.route('**/api/session-catalog',route=>route.fulfill({status:503,json:{error:'Unavailable'}}));
     await p.reload(); await p.getByRole('button',{name:'Retry',exact:true}).waitFor(); check((await p.locator('.sw-sidebar').innerText()).includes('aurora'),'Failure preserves organization');
-    check(!errors.length,errors.join('\n')); return {passed:true,checks:'Groups 2/1/1, bulk move, drag, undo, collapse, persistence, favorites, metrics, filters, Control+1–7, details, four sizes, pagination, catalog failure',errors};
+    check(!errors.length,errors.join('\n')); return {passed:true,checks:'Groups 2/1/1, bulk move, drag, undo, collapse, persistence, flat chronological views, No project, metrics, filters, Control+1–7, details, four sizes, pagination, catalog failure',errors};
   } finally {await context.close();}
 }

@@ -1,3 +1,16 @@
+import type { QuotaWindow } from "@shared/quota";
+
+export function resetScale(limit: QuotaWindow, now: number): { percent: number; label: string } | null {
+  if (limit.reset_at === null || !Number.isFinite(limit.reset_at) || limit.reset_at <= now) return null;
+  const hour = 3600_000, day = 24 * hour;
+  const unit = limit.kind === "fiveHour" ? hour : day;
+  const duration = limit.kind === "fiveHour" ? 5 * hour : limit.kind === "weekly" ? 7 * day : null;
+  if (duration === null) return null;
+  const remaining = limit.reset_at - now;
+  const horizon = Math.max(duration, Math.ceil(remaining / unit) * unit);
+  return { percent: remaining / horizon * 100, label: `${horizon / unit}${unit === hour ? "h" : "d"}` };
+}
+
 export function tone(percent: number | null): string {
   return percent === null ? "unknown" : percent <= 10 ? "danger" : percent <= 30 ? "warning" : "healthy";
 }

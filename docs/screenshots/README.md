@@ -11,19 +11,19 @@ fictional model IDs, checks keyboard selection, custom IDs, agent switching, pre
 publication settings and menus at 1440×900, 900×600, 500×500 and 900×320 in dark and light
 themes. Review images stay in `/private/tmp`; the test starts no agents and publishes nothing.
 
-All twenty-one current screenshots were captured from **KlipRun Desktop 0.0.37** on **2026-11-03**, using Graphite. The original palette is named Midnight. Session IDs, titles, project paths, models, priority markers, Git metadata, quotas, and usage totals come only from [`mock-api.json`](mock-api.json). The preview fixes the clock to the fixture’s `board.generated_at` (2026-10-14), supplies a stub desktop bridge, and disables Office motion. No live engine, user session store, credentials, quota API, or agent process is used.
+All twenty-one current screenshots were captured from **KlipRun Desktop 0.0.38** on **2026-11-05**, using Graphite. The original palette is named Midnight. Session IDs, titles, project paths, models, priority markers, Git metadata, quotas, and usage totals come only from [`mock-api.json`](mock-api.json). The preview fixes the clock to the fixture’s `board.generated_at` (2026-10-14), supplies a stub desktop bridge, and disables Office motion. No live engine, user session store, credentials, quota API, or agent process is used.
 
 | File | Size | Example shown |
 | --- | --- | --- |
 | [`kanban.png`](kanban.png) | 1440 × 900 | Kanban columns, nested subagent, and synthetic Question, Urgent, Warning, Blocked and Low markers |
 | [`kanban-details.png`](kanban-details.png) | 1440 × 900 | Selected Implement search API session and the default Agents T details tab |
-| [`sessions.png`](sessions.png) | 1440 × 900 | All sessions with project assignments, favorites, metrics, and No project |
+| [`sessions.png`](sessions.png) | 1440 × 900 | Flat sessions sorted by last update, No project navigation, agent/date filters, and project assignments |
 | [`session-groups.png`](session-groups.png) | 1440 × 900 | Aurora with Research (2), Work (1), and Uncategorized (1) |
 | [`desktop-terminal.png`](desktop-terminal.png) | 1920 × 1080 | Synthetic terminal on the left, Kanban in the center, and selected session details on the right |
 | [`office.png`](office.png) | 1600 × 1200 | Fictional parent/helper team, Shared loft, model labels, and floor-plan controls |
 | [`statistics.png`](statistics.png) | 1600 × 1600 | Last 30 days, latest sessions, Daily token activity, and composition in UTC |
 | [`statistics-weekly.png`](statistics-weekly.png) | 1600 × 1600 | Weekly token activity for the same fictional dataset |
-| [`usage.png`](usage.png) | 1600 × 1600 | Recorded token summary, provider capacity and reset windows, token activity/composition, and leading models/projects |
+| [`usage.png`](usage.png) | 1600 × 1600 | Compact token total, current plan limits, Daily / Weekly / Cumulative token usage, annual activity calendar, and separate source/model/project cards |
 | [`workflow.png`](workflow.png) | 1600 × 1000 | Saved workflow canvas, sidebar timestamps, task settings and review return |
 | [`workflow-review.png`](workflow-review.png) | 1600 × 1100 | Fixture rework, readable review verdict and Human review checkpoint |
 | [`git-files.png`](git-files.png) | 1440 × 900 | Repository tree on the right, preview/permanent file tabs, muted ignored entries and inline TypeScript Git changes |
@@ -55,7 +55,7 @@ tracked exceptions in ignored folders, state restoration, selected search result
 and three window widths. It uses a fresh browser context and in-memory responses
 based on the same fictional paths; review screenshots stay in `/private/tmp`.
 
-Usage now also reads the existing statistics endpoints against that same fixture. [`../../scripts/usage-overview.test.js`](../../scripts/usage-overview.test.js) verifies history periods and source filters, composition-to-trend controls, model drilldowns, task details, seven viewport widths, a 420 px pane inside a wide viewport, the light theme, and error recovery. Its default fixture preview port is 18826. Provider balances remain separate from local token counts; cached/reset-pending providers and unavailable/empty history are checked without live credentials or session stores. All gallery images were refreshed for 0.0.30, including the Usage page.
+Usage reads the existing statistics endpoints against that same fixture. [`../../scripts/usage-overview.test.js`](../../scripts/usage-overview.test.js) verifies history periods and linked agent filters, daily/weekly/cumulative charts and annual activity, composition-to-trend controls, model/project drilldowns, six viewport widths and themes, a 420 px pane inside a wide viewport, native dialogs, cancellation and error recovery. Its default fixture preview port is 18841. Provider balances remain separate from local token counts; cached/reset-pending providers and unavailable/empty history are checked without live credentials or session stores. All gallery images were refreshed for 0.0.30, including the Usage page.
 
 `git.text_files["notebooks/activity.ipynb"]` is a fictional notebook with Markdown, Python cells, saved tables, text, and an embedded PNG. [`../../scripts/git-notebook.test.js`](../../scripts/git-notebook.test.js) is a Playwright callback `(page, base = "http://127.0.0.1:18796")` checking its default preview, saved outputs, JSON editing and save, invalid JSON fallback, metadata preservation, inactive HTML scripts and remote images, bounded preview of a synthetic 5 MB HTML output, lazy JSON editor creation, and layouts at 1440, 720, and 500 pixels. Its saves stay in memory.
 
@@ -183,3 +183,13 @@ external requests; only the displayed version changes. `capture-all.js` now wait
 animation frames before saving `office.png`, so the floor plan is captured after the
 stage aspect from `ResizeObserver` is applied. The OpenCode 2 tab-linking fix is native
 and covered by Swift tests with a stand-in CLI.
+
+`scripts/status-usage.test.js` checks paired capacity/reset rings, weekly-only Codex alignment, missing-window placeholders, omitted monthly limits, compact/expanded and persisted state, native preference handoff, six themes and four window widths. All data comes from the fixture-only preview; review images remain in `/private/tmp`.
+
+The Sessions workspace check now verifies flat, newest-first All sessions and No project views, their sidebar counts, removal of favorite controls, assigning/unassigning sessions with Undo, empty results, and pagination/search beyond the first page. Project groups remain covered. It uses only `mock-api.json`; review images stay in `/private/tmp`.
+
+`scripts/session-dates.test.js` checks Sessions date presets, inclusive local-day ranges, invalid dates, combined search/agent filters, project and No project views, pagination reset and hidden selections, and 1440/980/620/500-pixel layouts. It uses only fixture sessions with fictional boundary dates; review images stay in `/private/tmp`.
+
+`scripts/usage-overview.test.js` checks the redesigned Usage against fictional fixture data: daily/weekly/cumulative totals, rolling-year activity, linked source filters, unavailable history, quota independence, inclusive manual dates and URL restoration, model/project/calendar drilldowns, native dialogs, API failure/retry, cancellation of obsolete requests, weekly-only Codex, six themes and six widths. It also asserts that removed task-ranking requests are never sent. Review images stay in `/private/tmp`; the existing release gallery is unchanged.
+
+The 0.0.38 release recaptures all 21 gallery images using the same fictional fixture. Usage shows compact plan cards, linked agent filters, Daily / Weekly / Cumulative token usage and an annual calendar; Sources, Top models and Top projects are separate cards. Sessions shows a flat updated-first list with No project and date presets. Weekly-only Codex, long detail titles and small layouts are verified separately. All capture callbacks made zero external requests.
