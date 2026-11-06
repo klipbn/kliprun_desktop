@@ -27,7 +27,7 @@ async (page, base = "http://127.0.0.1:18839") => {
     await view('All sessions');
     const text = await row('Implement search API').innerText();
     check(text.includes('10h 59m') && !text.includes('42%') && !text.includes('glm-5.3'), 'Worked without context or model');
-    check((await p.locator('.sw-column-labels').innerText()).replace(/\s+/g, ' ').trim() === 'Session Worked Updated', 'Session columns');
+    check((await p.locator('.sw-column-labels').innerText()).replace(/\s+/g, ' ').trim() === 'Session Project Worked Updated', 'Session columns');
     check(await p.locator('.sw-updated').evaluateAll(times => times.every(time => /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/.test(time.textContent))), 'Complete update timestamps');
     await create('project', 'aurora'); await create('group', 'Research'); await create('group', 'Work');
     await click('New group'); await p.getByLabel('Group name', { exact: true }).fill('research'); await click('Create group');
@@ -56,6 +56,8 @@ async (page, base = "http://127.0.0.1:18839") => {
     await click('Move Implement search API'); await p.keyboard.press('Escape'); check(await p.getByRole('menu').count() === 0, 'Escape closes the move menu');
     check(await p.evaluate(() => document.activeElement?.getAttribute('aria-label')) === 'Move Implement search API', 'Focus returns to the folder button');
     await click('Move Implement search API'); await p.getByRole('menuitemradio', { name: 'atlas', exact: true }).click(); await click('Dismiss notice');
+    check(await row('Implement search API').locator('.sw-session-project').innerText() === 'atlas', 'Assigned project is visible in the session row');
+    check(await row('Review database migration').locator('.sw-session-project').innerText() === 'aurora', 'Each row shows its own project');
     check(JSON.stringify(await titles()) === JSON.stringify(expectedTitles), 'Assignments do not reorder All sessions');
     check(await p.locator('.sw-section-heading').count() === 0, 'No project headers in All sessions');
     await view('No project');
@@ -70,6 +72,11 @@ async (page, base = "http://127.0.0.1:18839") => {
         check(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth), `${name} page width ${width}`);
         check(await p.locator('.sw-list').evaluate(el=>el.scrollWidth<=el.clientWidth), `${name} list width ${width}`);
         check(await p.locator('.sw-section-heading').count()===0, `${name} stays flat at ${width}`);
+        if (name === 'All sessions') {
+          const project = row('Implement search API').locator('.sw-session-project');
+          check(await project.isVisible() && await project.innerText() === 'atlas', `Project visible at ${width}`);
+          await p.screenshot({path:`/private/tmp/kliprun-session-project-${width}.png`});
+        }
       }
     }
     await p.screenshot({path:'/private/tmp/kliprun-sessions-no-project-small.png'});

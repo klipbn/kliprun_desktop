@@ -180,7 +180,7 @@ export default function Sessions({ menuRequest, onMenuRequestHandled, sessions, 
       {(error || failure) && <div className="sw-error" role="alert">{failure ?? "Unable to refresh sessions. Your saved organization is unchanged."}<button onClick={() => { setFailure(null); onRetry(); }}>Retry</button></div>}
       {notice && <div className="sw-notice" role="status">{notice}{undo && <button onClick={() => { if (change({ ...state, assignments: undo })) { setUndo(null); setNotice("Move undone"); } }}>Undo</button>}<button className="sw-icon" aria-label="Dismiss notice" onClick={() => { setNotice(""); setUndo(null); }}><X /></button></div>}
       {!!selected.length && <div className="sw-batch"><strong>{selected.length} selected</strong><button aria-haspopup="menu" aria-expanded={moveMenu?.batch ?? false} onClick={event => toggleMoveMenu(selected, event.currentTarget, true)}><Folder /> Move to…</button><button className="sw-icon" aria-label="Clear selection" onClick={() => setSelected([])}><X /></button></div>}
-      <div className="sw-column-labels" aria-hidden="true"><span>Session</span><div><span>Worked</span></div><span>Updated</span><i /></div>
+      <div className="sw-column-labels" aria-hidden="true"><span>Session</span><span className="sw-project-label">Project</span><div><span>Worked</span></div><span>Updated</span><i /></div>
       <div className="sw-list" aria-busy={pending && !sessions.length}>
         {visibleSections.map(section => <section className="sw-section" key={section.id}>
           {grouped && <button className="sw-section-heading" aria-expanded={!state.collapsed.includes(section.id)} aria-controls={`sw-section-${section.id}`} onClick={() => collapse(section.id)}
@@ -191,6 +191,7 @@ export default function Sessions({ menuRequest, onMenuRequestHandled, sessions, 
             {!section.count && <p className="sw-group-empty">Move sessions here</p>}
             {section.rows.map(session => {
               const card = cards.get(session.id);
+              const project = projectFor(state, session.id);
               const status = card ? card.column === "running" ? "Running" : card.column === "attention" ? "Needs attention" : "Idle" : "Not on board";
               return <div className={`sw-row ${selected.includes(session.id) || selectedId === session.id ? "is-selected" : ""}`} key={session.id} draggable
                 onDragStart={event => { dragIds.current = selected.includes(session.id) ? selected : [session.id]; event.dataTransfer.setData("text/plain", JSON.stringify(dragIds.current)); event.dataTransfer.effectAllowed = "move"; }}
@@ -198,6 +199,7 @@ export default function Sessions({ menuRequest, onMenuRequestHandled, sessions, 
                 <input type="checkbox" aria-label={`Select ${session.title}`} checked={selected.includes(session.id)} onChange={e => setSelected(ids => e.target.checked ? [...ids, session.id] : ids.filter(id => id !== session.id))} />
                 <button className="sw-open" aria-label={`Open session: ${session.title}`} onClick={() => onSelect(session.id, session.directory)} title={`${session.title}\n${session.directory}`}>
                   <HarnessIcon source={session.source} className="sw-agent" /><span className="sw-row-text"><span className="sw-session-title"><i className={`sw-status ${card?.column ?? ""}`} title={status} /><span>{session.title || "Untitled session"}</span></span>
+                  <span className="sw-session-project" title={project ? `Project: ${project.name}` : undefined}>{project && <><Folder /><span>{project.name}</span></>}</span>
                   <span className="sw-metrics"><span title="Observed running time; excludes idle time and subagents"><Clock3 />{duration(session.running_ms)}</span></span></span>
                 </button>
                 <time className="sw-updated" title={new Date(session.updated_at).toLocaleString("en-US")}>{updated(session.updated_at)}</time>
