@@ -4,6 +4,17 @@ Notable changes to KlipRun Desktop are recorded here. Versions use [Semantic Ver
 
 ## [Unreleased]
 
+## [0.0.39] - 2026-11-06
+
+### Added
+
+- Show a shrinking countdown bar on notifications with automatic dismissal, synchronized with the dismissal timer and reset after dragging.
+- Show assigned project names directly in Sessions rows, with a Project column in wide windows and a separate line in narrow windows.
+
+### Changed
+
+- Keep the latest stable release notes visible after Check for Updates reports that no newer version is available, in both the update dialog and Settings.
+
 ## [0.0.38] - 2026-11-05
 
 ### Added

@@ -11,7 +11,7 @@ fictional model IDs, checks keyboard selection, custom IDs, agent switching, pre
 publication settings and menus at 1440×900, 900×600, 500×500 and 900×320 in dark and light
 themes. Review images stay in `/private/tmp`; the test starts no agents and publishes nothing.
 
-All twenty-one current screenshots were captured from **KlipRun Desktop 0.0.38** on **2026-11-05**, using Graphite. The original palette is named Midnight. Session IDs, titles, project paths, models, priority markers, Git metadata, quotas, and usage totals come only from [`mock-api.json`](mock-api.json). The preview fixes the clock to the fixture’s `board.generated_at` (2026-10-14), supplies a stub desktop bridge, and disables Office motion. No live engine, user session store, credentials, quota API, or agent process is used.
+All twenty-one current screenshots were captured from **KlipRun Desktop 0.0.39** on **2026-11-06**, using Graphite. The original palette is named Midnight. Session IDs, titles, project paths, models, priority markers, Git metadata, quotas, and usage totals come only from [`mock-api.json`](mock-api.json). The preview fixes the clock to the fixture’s `board.generated_at` (2026-10-14), supplies a stub desktop bridge, and disables Office motion. No live engine, user session store, credentials, quota API, or agent process is used.
 
 | File | Size | Example shown |
 | --- | --- | --- |
@@ -193,3 +193,5 @@ The Sessions workspace check now verifies flat, newest-first All sessions and No
 `scripts/usage-overview.test.js` checks the redesigned Usage against fictional fixture data: daily/weekly/cumulative totals, rolling-year activity, linked source filters, unavailable history, quota independence, inclusive manual dates and URL restoration, model/project/calendar drilldowns, native dialogs, API failure/retry, cancellation of obsolete requests, weekly-only Codex, six themes and six widths. It also asserts that removed task-ranking requests are never sent. Review images stay in `/private/tmp`; the existing release gallery is unchanged.
 
 The 0.0.38 release recaptures all 21 gallery images using the same fictional fixture. Usage shows compact plan cards, linked agent filters, Daily / Weekly / Cumulative token usage and an annual calendar; Sources, Top models and Top projects are separate cards. Sessions shows a flat updated-first list with No project and date presets. Weekly-only Codex, long detail titles and small layouts are verified separately. All capture callbacks made zero external requests.
+
+The 0.0.39 release recaptures all 21 gallery images using only `mock-api.json`, with zero external requests. Sessions now shows assigned project names directly in rows, in a Project column at wide sizes and below the session title in narrow windows. Native notification countdowns and release notes for an up-to-date installation are checked separately with disposable preferences and mocked release metadata; review images remain in `/private/tmp`.
