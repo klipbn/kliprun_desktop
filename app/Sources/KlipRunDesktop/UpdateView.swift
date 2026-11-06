@@ -126,9 +126,20 @@ struct UpdateView: View {
                 Text("What’s New").font(.system(size: 13, weight: .semibold))
                 ReleaseNotesView(markdown: notes).frame(minHeight: 220, maxHeight: .infinity)
             }
-        case .upToDate:
-            SettingsCard(title: "You're up to date", subtitle: "KlipRun \(updater.installedVersion) is the latest compatible stable version.") {
-                Label("Automatic checks run at launch and every hour.", systemImage: "checkmark.circle").foregroundStyle(.green)
+        case .upToDate(let release):
+            VStack(alignment: .leading, spacing: 12) {
+                SettingsCard(title: "You're up to date", subtitle: "No newer stable version is available for this Mac.") {
+                    Label("Automatic checks run at launch and every hour.", systemImage: "checkmark.circle").foregroundStyle(.green)
+                }
+                if let version = release.version, let notes = release.releaseNotes {
+                    Text("What's New in KlipRun \(version)").font(.system(size: 13, weight: .semibold))
+                    ReleaseNotesView(markdown: notes)
+                        .frame(height: embedded ? 240 : nil)
+                        .frame(minHeight: embedded ? nil : 220, maxHeight: embedded ? nil : .infinity)
+                        .background(SettingsStyle.surface, in: RoundedRectangle(cornerRadius: 8))
+                        .overlay(RoundedRectangle(cornerRadius: 8).stroke(SettingsStyle.border))
+                        .accessibilityLabel("Release notes for KlipRun \(version)")
+                }
             }
         case .failed(let message):
             SettingsCard(title: "Could not update KlipRun", subtitle: message) {

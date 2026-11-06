@@ -2,6 +2,29 @@ import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import type { CatalogSession } from "@shared/usage";
 import Sessions from "../sessions/Sessions";
+import { createProject, emptyWorkspace, moveSessions } from "../sessions/model";
+
+test("Sessions identifies each assigned project directly in its row", () => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "window");
+  const state = moveSessions(createProject(emptyWorkspace(), "project", "Мой проект"), ["assigned"], "project", null);
+  Object.defineProperty(globalThis, "window", { configurable: true, value: { kliprunSessionWorkspace: state } });
+  try {
+    const session: CatalogSession = {
+      id: "assigned", source: "codex", parent_id: null, title: "Assigned session", directory: "/work/example",
+      created_at: 0, updated_at: 0, running_ms: 0, top_model: null, top_model_ms: 0,
+    };
+    const html = renderToStaticMarkup(<Sessions sessions={[session, { ...session, id: "unassigned", title: "Unassigned session" }]}
+      cards={new Map()} pending={false} error={null} selectedId={null} onRetry={() => {}} onSelect={() => {}} />);
+    const rows = html.split('class="sw-row ').slice(1);
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toContain('title="Project: Мой проект"');
+    expect(rows[0]).toContain("Мой проект</span>");
+    expect(rows[1]).not.toContain('title="Project:');
+  } finally {
+    if (previous) Object.defineProperty(globalThis, "window", previous);
+    else Reflect.deleteProperty(globalThis, "window");
+  }
+});
 
 test("Sessions shows complete local update times for both recent and older sessions", () => {
   const session: CatalogSession = {

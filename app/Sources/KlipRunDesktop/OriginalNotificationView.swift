@@ -8,6 +8,8 @@ struct NotificationView: View {
     let dismiss: () -> Void
     var dragging: (Bool) -> Void = { _ in }
     var klopikSkin: KlopikSkin = .default
+    var expiration: DateInterval?
+    var expirationPaused = false
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 12) {
@@ -40,6 +42,21 @@ struct NotificationView: View {
             .padding(16).frame(width: 285, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: 16).fill(Color(red: 0.05, green: 0.07, blue: 0.10)))
             .overlay(RoundedRectangle(cornerRadius: 16).stroke(accent.opacity(0.5), lineWidth: 1))
+            .overlay(alignment: .bottom) {
+                if let expiration {
+                    TimelineView(.animation(minimumInterval: 0.05, paused: expirationPaused)) { timeline in
+                        let fraction = expirationPaused ? 1 : min(1, max(0, expiration.end.timeIntervalSince(timeline.date) / expiration.duration))
+                        GeometryReader { geometry in
+                            Capsule().fill(accent.opacity(0.15))
+                            Capsule().fill(accent).frame(width: geometry.size.width * fraction)
+                        }
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel("Notification time remaining")
+                        .accessibilityValue(Text("\(Int(fraction * 100))%"))
+                    }
+                    .frame(height: 3).padding(.horizontal, 16).padding(.bottom, 6)
+                }
+            }
             .overlay(alignment: .bottomTrailing) {
                 Triangle().fill(Color(red: 0.05, green: 0.07, blue: 0.10))
                     .frame(width: 14, height: 18).rotationEffect(.degrees(-90)).offset(x: 11, y: -26)

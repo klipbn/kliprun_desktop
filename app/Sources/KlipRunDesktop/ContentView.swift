@@ -46,6 +46,8 @@ struct ContentView: View {
                     UpdateView(updater: updater).frame(height: geometry.size.height)
                 } else if case .installed = updater.phase {
                     UpdateView(updater: updater).frame(height: geometry.size.height)
+                } else if case .upToDate = updater.phase {
+                    UpdateView(updater: updater).frame(height: geometry.size.height)
                 } else {
                     UpdateView(updater: updater)
                 }

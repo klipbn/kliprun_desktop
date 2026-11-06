@@ -5,7 +5,7 @@ import KlipRunCore
 @MainActor
 final class AppUpdater: ObservableObject {
     enum Phase {
-        case idle, checking, available(AppUpdate), downloading, preparing, ready, installed(String, String), upToDate, failed(String)
+        case idle, checking, available(AppUpdate), downloading, preparing, ready, installed(String, String), upToDate(AppUpdateCheck), failed(String)
     }
 
     @Published var isPresented = false
@@ -79,10 +79,10 @@ final class AppUpdater: ObservableObject {
         let previousPhase = phase
         phase = .checking
         do {
-            let update = try await client.check(currentVersion: installedVersion)
+            let result = try await client.checkRelease(currentVersion: installedVersion)
             try Task.checkCancellation()
-            availableVersion = update?.version
-            phase = update.map(Phase.available) ?? .upToDate
+            availableVersion = result.update?.version
+            phase = result.update.map(Phase.available) ?? .upToDate(result)
         } catch {
             phase = background && !isPresented ? previousPhase : .failed(error.localizedDescription)
         }

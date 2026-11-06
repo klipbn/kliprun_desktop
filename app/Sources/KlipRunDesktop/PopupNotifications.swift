@@ -142,8 +142,12 @@ final class PopupNotifications: NSObject, ObservableObject, NSWindowDelegate {
 
     private func scheduleExpiration() {
         timer?.invalidate(); timer = nil
-        guard panel != nil, !dragging, displaySeconds > 0 else { return }
-        timer = Timer.scheduledTimer(withTimeInterval: displaySeconds, repeats: false) { [weak self] _ in
+        guard let content = panel?.contentView as? NSHostingView<NotificationView> else { return }
+        let expiration = displaySeconds > 0 ? DateInterval(start: Date(), duration: displaySeconds) : nil
+        content.rootView.expiration = expiration
+        content.rootView.expirationPaused = dragging
+        guard let expiration, !dragging else { return }
+        timer = Timer.scheduledTimer(withTimeInterval: max(0.001, expiration.end.timeIntervalSinceNow), repeats: false) { [weak self] _ in
             Task { @MainActor in self?.dismiss() }
         }
     }

@@ -15,7 +15,9 @@ The expanded strip shows 5-hour and weekly limits together. Missing windows keep
 
 Long session titles wrap in the details panel opened from Kanban or Office.
 
-In Sessions, **All sessions** and **No project** show flat lists sorted by last update. Individual projects retain their groups. Filter sessions by their last update with Today, Last 3 days, Last 7 days, or an inclusive custom date range in local time.
+In Sessions, **All sessions** and **No project** show flat lists sorted by last update. Assigned project names appear directly in each session row, including in narrow windows. Individual projects retain their groups. Filter sessions by their last update with Today, Last 3 days, Last 7 days, or an inclusive custom date range in local time.
+
+Notifications show a shrinking bar until automatic dismissal. Dragging pauses dismissal and starts a fresh countdown when released; notifications set to stay open have no countdown bar.
 
 ## Screenshots
 
@@ -39,13 +41,13 @@ In Sessions, **All sessions** and **No project** show flat lists sorted by last 
 
 Requires an **Apple Silicon Mac with macOS 13 or later**.
 
-1. Download `KlipRun-0.0.38-macos-arm64.zip` from the [latest release](https://github.com/klipbn/kliprun_desktop/releases/latest).
+1. Download `KlipRun-0.0.39-macos-arm64.zip` from the [latest release](https://github.com/klipbn/kliprun_desktop/releases/latest).
 2. Unzip it and move `KlipRun.app` to **Applications**.
 3. Open the app. If macOS blocks it, go to **System Settings → Privacy & Security → Open Anyway** (the build is signed locally, not notarized).
 
 Install and sign in to the agents you use separately: [OpenCode](https://opencode.ai/), [OpenCode 2](https://opencode.ai/v2/docs/), [Codex CLI](https://github.com/openai/codex), [Claude Code](https://code.claude.com/docs/en/overview). Git features need the macOS command line tools (`xcode-select --install`).
 
-To update, use **Check for Updates** in the app, or quit KlipRun and replace `KlipRun.app` with the new version.
+To update, use **Check for Updates** in the app, or quit KlipRun and replace `KlipRun.app` with the new version. Checking also shows the latest stable release's notes when you're already up to date.
 
 ## Build from source
 
