@@ -25,6 +25,36 @@ import SwiftUI
     #expect((rendered.attribute(.link, at: link, effectiveRange: nil) as? URL)?.absoluteString == "https://example.com")
 }
 
+@MainActor @Test func upToDateCheckShowsLatestReleaseNotesInNormalAndSmallPanels() async throws {
+    let config = URLSessionConfiguration.ephemeral
+    config.protocolClasses = [UpdateURLProtocol.self]
+    let session = URLSession(configuration: config)
+    defer { session.invalidateAndCancel() }
+    let updater = AppUpdater(client: AppUpdateClient(session: session), installedVersion: "0.0.10")
+    await updater.check()
+    guard case .upToDate = updater.phase else { Issue.record("Expected no available update"); return }
+    #expect(updater.availableVersion == nil)
+    func descendants(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(descendants) }
+    for (width, height) in [(550.0, 660.0), (500.0, 420.0)] {
+        let host = NSHostingView(rootView: UpdateView(updater: updater, embedded: true).padding(20))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: height),
+                              styleMask: [.titled, .resizable], backing: .buffered, defer: false)
+        window.contentView = host
+        window.orderFront(nil)
+        defer { window.orderOut(nil) }
+        host.layoutSubtreeIfNeeded()
+        try await Task.sleep(for: .milliseconds(80))
+        let notes = descendants(host).compactMap { $0 as? NSTextView }.first {
+            $0.string.contains("Preview release notes before downloading.")
+        }
+        #expect(notes != nil, "An up-to-date check must still display the release notes")
+        if let notes { #expect(notes.bounds.width <= width) }
+        let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
+        host.cacheDisplay(in: host.bounds, to: bitmap)
+        try #require(bitmap.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: "/private/tmp/kliprun-up-to-date-embedded-\(Int(width)).png"))
+    }
+}
+
 @MainActor @Test func downloadReportsByteProgressThenVerificationBeforeSaving() async throws {
     let config = URLSessionConfiguration.ephemeral
     config.protocolClasses = [UpdateURLProtocol.self]
@@ -63,7 +93,7 @@ import SwiftUI
     #expect(rendered.attribute(.link, at: unsafe, effectiveRange: nil) == nil)
 }
 
-@MainActor @Test func updateDialogUsesMainWindowHeightAndGivesExtraSpaceToReleaseNotes() async throws {
+@MainActor @Test(arguments: ["0.0.9", "0.0.10"]) func updateDialogUsesMainWindowHeightAndGivesExtraSpaceToReleaseNotes(installedVersion: String) async throws {
     let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     let notes = "## Changes\n\n" + (1...100).map { "- Release detail \($0): improve the desktop experience." }.joined(separator: "\n")
     try updateRelease(body: notes).write(to: file)
@@ -73,9 +103,8 @@ import SwiftUI
     config.httpAdditionalHeaders = ["X-Test-Release-File": file.path]
     let session = URLSession(configuration: config)
     defer { session.invalidateAndCancel() }
-    let updater = AppUpdater(client: AppUpdateClient(session: session), installedVersion: "0.0.9")
+    let updater = AppUpdater(client: AppUpdateClient(session: session), installedVersion: installedVersion)
     await updater.check()
-    guard case .available = updater.phase else { Issue.record("Expected an available update"); return }
     let suite = "local.kliprun.tests.\(UUID().uuidString)"
     let defaults = UserDefaults(suiteName: suite)!
     defer { defaults.removePersistentDomain(forName: suite) }
@@ -108,8 +137,14 @@ import SwiftUI
         })
         viewportHeights.append(scroll.contentView.bounds.height)
         #expect(scroll.documentView!.bounds.height > scroll.contentView.bounds.height)
-        scroll.contentView.scroll(to: NSPoint(x: 0, y: scroll.documentView!.bounds.height))
+        scroll.contentView.scroll(to: NSPoint(x: 0, y: max(0, scroll.documentView!.bounds.height - scroll.contentView.bounds.height)))
+        scroll.reflectScrolledClipView(scroll.contentView)
         #expect(scroll.contentView.bounds.origin.y > 0)
+        if installedVersion == "0.0.10" {
+            let bitmap = try #require(sheetContent.bitmapImageRepForCachingDisplay(in: sheetContent.bounds))
+            sheetContent.cacheDisplay(in: sheetContent.bounds, to: bitmap)
+            try #require(bitmap.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: "/private/tmp/kliprun-up-to-date-sheet-\(Int(height)).png"))
+        }
     }
     #expect(abs(viewportHeights[1] - viewportHeights[0] - 240) <= 2)
 }

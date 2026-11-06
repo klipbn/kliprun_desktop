@@ -1,6 +1,12 @@
 import Foundation
 import CryptoKit
 
+public struct AppUpdateCheck: Sendable {
+    public let update: AppUpdate?
+    public let version: String?
+    public let releaseNotes: String?
+}
+
 public struct AppUpdate: Sendable {
     public let version: String
     public let releaseNotes: String
@@ -27,13 +33,23 @@ public struct AppUpdate: Sendable {
     }
 
     public static func available(in data: Data, currentVersion: String, architecture: String) throws -> AppUpdate? {
+        try check(in: data, currentVersion: currentVersion, architecture: architecture).update
+    }
+
+    public static func check(in data: Data, currentVersion: String, architecture: String) throws -> AppUpdateCheck {
         let release = try JSONDecoder().decode(Release.self, from: data)
-        guard !release.draft, !release.prerelease else { return nil }
+        guard !release.draft, !release.prerelease else {
+            return AppUpdateCheck(update: nil, version: nil, releaseNotes: nil)
+        }
         let version = release.tagName.hasPrefix("v") ? String(release.tagName.dropFirst()) : release.tagName
         guard let latest = components(version), let current = components(currentVersion) else {
             throw AppUpdateError.invalidVersion
         }
-        guard current.lexicographicallyPrecedes(latest) else { return nil }
+        let body = release.body?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        let notes = body.isEmpty ? "No release notes were provided for this version." : body
+        guard current.lexicographicallyPrecedes(latest) else {
+            return AppUpdateCheck(update: nil, version: version, releaseNotes: notes)
+        }
         let filename = "KlipRun-\(version)-macos-\(architecture).zip"
         guard let asset = release.assets.first(where: { $0.name == filename }) else {
             throw AppUpdateError.missingAsset
@@ -43,11 +59,9 @@ public struct AppUpdate: Sendable {
         guard let digest = asset.digest, digest.range(of: "^sha256:[0-9a-fA-F]{64}\\z", options: .regularExpression) != nil else {
             throw AppUpdateError.invalidChecksum
         }
-        let notes = release.body?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        return AppUpdate(version: version,
-                         releaseNotes: notes.isEmpty ? "No release notes were provided for this version." : notes,
-                         filename: filename, url: asset.browserDownloadURL,
-                         sha256: String(digest.dropFirst(7)).lowercased())
+        let update = AppUpdate(version: version, releaseNotes: notes, filename: filename,
+                               url: asset.browserDownloadURL, sha256: String(digest.dropFirst(7)).lowercased())
+        return AppUpdateCheck(update: update, version: version, releaseNotes: notes)
     }
 
     private static func components(_ version: String) -> [Int]? {
@@ -87,13 +101,17 @@ public struct AppUpdateClient: Sendable {
     }
 
     public func check(currentVersion: String, architecture: String = AppUpdateClient.architecture) async throws -> AppUpdate? {
+        try await checkRelease(currentVersion: currentVersion, architecture: architecture).update
+    }
+
+    public func checkRelease(currentVersion: String, architecture: String = AppUpdateClient.architecture) async throws -> AppUpdateCheck {
         let url = URL(string: "https://api.github.com/repos/klipbn/kliprun_desktop/releases/latest")!
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 30)
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         request.setValue("KlipRun/\(currentVersion)", forHTTPHeaderField: "User-Agent")
         let (data, response) = try await session.data(for: request)
         try checkResponse(response)
-        return try AppUpdate.available(in: data, currentVersion: currentVersion, architecture: architecture)
+        return try AppUpdate.check(in: data, currentVersion: currentVersion, architecture: architecture)
     }
 
     public func download(_ update: AppUpdate, to directory: URL,
