@@ -1,6 +1,32 @@
 import { expect, test } from "bun:test";
 import { currentTarget } from "../sessions/SessionMoveMenu";
-import { emptyWorkspace, createProject, createGroup, moveSessions, projectFor, groupFor, validateWorkspace, loadWorkspace, saveWorkspace, sortSessions } from "../sessions/model";
+import { emptyWorkspace, createProject, createGroup, moveSessions, projectFor, groupFor, renameProject, validateWorkspace, loadWorkspace, saveWorkspace, sortSessions } from "../sessions/model";
+
+test("hidden sessions survive workspace reload without losing project assignments", () => {
+  const state = { ...moveSessions(createProject(emptyWorkspace(), "p", "Research"), ["parent"], "p", null), hiddenSessions: ["parent", "child"] };
+  const values = new Map<string, string>();
+  const storage = { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value); } };
+  saveWorkspace(state, storage, {});
+  const restored = loadWorkspace(storage, {});
+  expect(restored).toMatchObject({ hiddenSessions: ["parent", "child"] });
+  expect(projectFor(restored, "parent")?.name).toBe("Research");
+  for (const hiddenSessions of [["parent", "parent"], [""], ["bad\0id"], "parent", [1]]) {
+    expect(validateWorkspace({ ...state, hiddenSessions })).toBeNull();
+  }
+});
+
+test("renaming a project keeps its groups and assignments and rejects duplicate names", () => {
+  let state = createProject(createProject(emptyWorkspace(), "p", "Research"), "other", "Work");
+  state = moveSessions(createGroup(state, "p", "g", "Reading"), ["session"], "p", "g");
+  const renamed = renameProject(state, "p", "  Мой проект  ");
+  expect(projectFor(renamed, "session")?.name).toBe("Мой проект");
+  expect(groupFor(renamed, "session")?.name).toBe("Reading");
+  expect(renamed.assignments).toEqual(state.assignments);
+  expect(projectFor(state, "session")?.name).toBe("Research");
+  for (const name of ["", "  ", "work", "x".repeat(61), "bad\0name"]) expect(() => renameProject(state, "p", name)).toThrow();
+  expect(() => renameProject(state, "missing", "New name")).toThrow();
+  expect(projectFor(renameProject(state, "p", "research"), "session")?.name).toBe("research");
+});
 
 test("workspace restores sidebar width without changing projects and rejects unusable widths", () => {
   const state = { ...createProject(emptyWorkspace(), "project", "Research"), sidebarWidth: 280 };

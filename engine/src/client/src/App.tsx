@@ -19,6 +19,9 @@ import { useQuotas } from "./quota/useQuotas";
 import { StatusQuota } from "./quota/StatusQuota";
 import { loadCardPriorities, saveCardPriorities, updateCardPriority, type CardPriority } from "./cardPriorities";
 import { loadCardOrder, saveCardOrder, type CardOrder } from "./cardOrder";
+import { loadWorkspace, projectFor, saveWorkspace } from "./sessions/model";
+import { visibleBoard } from "./cardVisibility";
+import { HiddenCards } from "./components/HiddenCards";
 
 import { installWebMenuBridge } from "./webMenu";
 import "./styles/toolbar.css";
@@ -71,6 +74,11 @@ export default function App() {
   const [recentSelection, setRecentSelection] = useState<{ id: string; directory: string } | null>(null);
   const [priorities, setPriorities] = useState(loadCardPriorities);
   const [cardOrder, setCardOrder] = useState(loadCardOrder);
+  const [workspace, setWorkspace] = useState(loadWorkspace);
+  const [visibilityError, setVisibilityError] = useState<string | null>(null);
+  const shownBoard = useMemo(() => board ? visibleBoard(board, workspace.hiddenSessions ?? []) : null, [board, workspace.hiddenSessions]);
+  const projectNames = useMemo(() => Object.fromEntries(Object.entries(workspace.assignments).map(([id, assignment]) =>
+    [id, workspace.projects.find(project => project.id === assignment.projectId)?.name ?? "No project"])), [workspace.projects, workspace.assignments]);
   const [activeTerminalId, setActiveTerminalId] = useState<string | null>(null);
   const [linkedId, setLinkedId] = useState(() => linkedSessionId(window.location.search));
   const [page, setPage] = useState(currentPage);
@@ -222,6 +230,21 @@ export default function App() {
     notifyNativeSelection(null);
   }, []);
 
+  const changeVisibility = (id: string, hide: boolean) => {
+    const hiddenSessions = hide ? [...new Set([...(workspace.hiddenSessions ?? []), id])] : (workspace.hiddenSessions ?? []).filter(hidden => hidden !== id);
+    const next = { ...workspace, hiddenSessions };
+    try {
+      saveWorkspace(next); setWorkspace(next); setVisibilityError(null);
+      if (hide && selectedId && board && findCard(board, selectedId) && !findCard(visibleBoard(board, hiddenSessions), selectedId)) closeDetails();
+    } catch (err) { setVisibilityError(err instanceof Error ? err.message : "Unable to save hidden cards."); }
+  };
+  const hiddenCards = (workspace.hiddenSessions ?? []).map(id => {
+    const card = catalogCards.get(id);
+    const session = catalogSessions.find(session => session.id === id);
+    return { id, title: card?.title || session?.title || id,
+      project: projectFor(workspace, id)?.name ?? (card?.parent_id ? projectFor(workspace, card.parent_id)?.name : undefined) ?? "No project" };
+  });
+
   const loading = board === null;
 
   return (
@@ -312,7 +335,7 @@ export default function App() {
 
       {page === "sessions" && <main className="flex-1 min-h-0 flex">
         <Suspense fallback={<div className="p-4 text-text-secondary">Loading sessions…</div>}>
-          <Sessions menuRequest={sessionMenuRequest} onMenuRequestHandled={() => setSessionMenuRequest(null)} sessions={catalogSessions} cards={catalogCards} pending={recent.pending} error={recent.error} selectedId={selectedId}
+          <Sessions workspace={workspace} onWorkspaceChange={setWorkspace} menuRequest={sessionMenuRequest} onMenuRequestHandled={() => setSessionMenuRequest(null)} sessions={catalogSessions} cards={catalogCards} pending={recent.pending} error={recent.error} selectedId={selectedId}
             onRetry={() => setCatalogRefresh(value => value + 1)}
             onSelect={(id, directory) => { setRecentSelection({ id, directory }); select(id); }}
             onResume={desktop ? (id, directory) => { setRecentSelection({ id, directory }); notifyNativeResume(id); } : undefined} />
@@ -336,7 +359,7 @@ export default function App() {
 
       {page === "office" && <main className="office-view flex-1 min-h-0 flex">
         <Suspense fallback={<div className="flex-1 flex items-center justify-center text-text-secondary">Loading office…</div>}>
-          <Office board={board} now={now} isRead={isRead} activeTerminalId={activeTerminalId} selectedId={selectedId} reduceMotion={preferences.reduceMotion} skin={preferences.klopikSkin} onSelect={select} />
+          <Office board={shownBoard} now={now} isRead={isRead} activeTerminalId={activeTerminalId} selectedId={selectedId} reduceMotion={preferences.reduceMotion} skin={preferences.klopikSkin} onSelect={select} />
         </Suspense>
         {selectedId && <DetailsPanel sessionId={selectedId} onClose={closeDetails} />}
       </main>}
@@ -354,23 +377,31 @@ export default function App() {
           </div>
         ) : (
           <>
-            <div className={`flex-1 min-w-0 grid gap-3 p-3 ${selectedId && !boardDetailsHidden ? "grid-cols-1 xl:grid-cols-3" : "grid-cols-1 md:grid-cols-3"}`}>
-              {(["attention", "running", "idle"] as ColumnKey[]).map((key) => (
-                <BoardColumn
-                  key={key}
-                  columnKey={key}
-                  order={cardOrder[key]}
-                  onOrderChange={changeCardOrder}
-                  column={board?.columns[key] ?? { title: key, count: 0, cards: [] }}
-                  selectedId={selectedId}
-                  activeTerminalId={activeTerminalId}
-                  now={now}
-                  isRead={isRead}
-                  priorities={priorities}
-                  onPriorityChange={changePriority}
-                  onSelect={select}
-                />
-              ))}
+            <div className="flex-1 min-w-0 min-h-0 flex flex-col">
+              <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 px-3 pt-2">
+                {visibilityError && <p role="alert" className="text-xs text-error">{visibilityError}</p>}
+                <HiddenCards cards={hiddenCards} onRestore={id => changeVisibility(id, false)} />
+              </div>
+              <div className={`flex-1 min-h-0 min-w-0 grid gap-3 p-3 ${selectedId && !boardDetailsHidden ? "grid-cols-1 xl:grid-cols-3" : "grid-cols-1 md:grid-cols-3"}`}>
+                {(["attention", "running", "idle"] as ColumnKey[]).map((key) => (
+                  <BoardColumn
+                    key={key}
+                    columnKey={key}
+                    order={cardOrder[key]}
+                    onOrderChange={changeCardOrder}
+                    column={shownBoard?.columns[key] ?? { title: key, count: 0, cards: [] }}
+                    selectedId={selectedId}
+                    activeTerminalId={activeTerminalId}
+                    now={now}
+                    isRead={isRead}
+                    priorities={priorities}
+                    onPriorityChange={changePriority}
+                    onSelect={select}
+                    projectNames={projectNames}
+                    onHide={id => changeVisibility(id, true)}
+                  />
+                ))}
+              </div>
             </div>
             {page === "board" && selectedId && (boardDetailsHidden ? (
               <button type="button" onClick={() => setBoardDetailsHidden(false)} aria-label="Show details" title="Show details"

@@ -24,6 +24,7 @@ export interface SessionWorkspace {
   collapsed: string[];
   sidebarCollapsed: boolean;
   sidebarWidth?: number;
+  hiddenSessions?: string[];
 }
 export const emptyWorkspace = (): SessionWorkspace => ({ version: 1, projects: [], assignments: {}, favorites: [], collapsed: [], sidebarCollapsed: false });
 const KEY = "kliprun.sessionWorkspace";
@@ -35,6 +36,7 @@ export function validateWorkspace(value: unknown): SessionWorkspace | null {
   if (!object(value) || value.version !== 1 || !Array.isArray(value.projects) || value.projects.length > 200 || !object(value.assignments)
     || Object.keys(value.assignments).length > 100000 || !strings(value.favorites, 100000) || !strings(value.collapsed, 10000) || typeof value.sidebarCollapsed !== "boolean") return null;
   if (value.sidebarWidth !== undefined && (typeof value.sidebarWidth !== "number" || !Number.isFinite(value.sidebarWidth) || value.sidebarWidth < 118 || value.sidebarWidth > 480)) return null;
+  if (value.hiddenSessions !== undefined && !strings(value.hiddenSessions, 100000)) return null;
   const projects: SessionProject[] = [];
   for (const p of value.projects) {
     if (!object(p) || !text(p.id, 200) || !text(p.name, 60) || !Array.isArray(p.groups) || p.groups.length > 200
@@ -55,6 +57,7 @@ export function validateWorkspace(value: unknown): SessionWorkspace | null {
     assignments.push([id, { projectId: project.id, groupId: a.groupId as string | null }]);
   }
   return { version: 1, projects, assignments: Object.fromEntries(assignments), favorites: [...value.favorites], collapsed: [...value.collapsed], sidebarCollapsed: value.sidebarCollapsed,
+    ...(value.hiddenSessions === undefined ? {} : { hiddenSessions: [...(value.hiddenSessions as string[])] }),
     ...(value.sidebarWidth === undefined ? {} : { sidebarWidth: value.sidebarWidth as number }) };
 }
 
@@ -69,6 +72,11 @@ function validName(name: string, names: string[], group = false) {
 export function createProject(state: SessionWorkspace, id: string, name: string): SessionWorkspace {
   if (!text(id, 200) || state.projects.some(p => p.id === id) || state.projects.length >= 200) throw new Error("Unable to add another project.");
   return { ...state, projects: [...state.projects, { id, name: validName(name, state.projects.map(p => p.name)), groups: [] }] };
+}
+export function renameProject(state: SessionWorkspace, projectId: string, name: string): SessionWorkspace {
+  if (!state.projects.some(p => p.id === projectId)) throw new Error("Project no longer exists.");
+  const renamed = validName(name, state.projects.filter(p => p.id !== projectId).map(p => p.name));
+  return { ...state, projects: state.projects.map(p => p.id === projectId ? { ...p, name: renamed } : p) };
 }
 export function createGroup(state: SessionWorkspace, projectId: string, id: string, name: string): SessionWorkspace {
   const project = state.projects.find(p => p.id === projectId);
