@@ -15,7 +15,11 @@ The expanded strip shows 5-hour and weekly limits together. Missing windows keep
 
 Long session titles wrap in the details panel opened from Kanban or Office.
 
-In Sessions, **All sessions** and **No project** show flat lists sorted by last update. Assigned project names appear directly in each session row, including in narrow windows. Individual projects retain their groups. Filter sessions by their last update with Today, Last 3 days, Last 7 days, or an inclusive custom date range in local time.
+Kanban cards show their assigned Sessions project, or **No project**. Use the eye-off button to hide a card and its helpers from Kanban and Office; **Hidden (N) → Restore** brings them back. Hidden sessions remain in Sessions, and the choice survives restarts.
+
+Office includes eight environments: Shared loft, Team rooms, Long studio, **Orbital Station**, **Greenhouse**, **Neon Arcade**, **Soviet Factory**, and **Golden Horde**. The new scenes include their own scenery and furniture, from flight consoles and arcade cabinets to metal lathes and steppe yurts. Choose one in the Office toolbar; narrow windows use a drop-down, and the choice survives restarts.
+
+In Sessions, **All sessions** and **No project** show flat lists sorted by last update. Assigned project names appear directly in each session row, including in narrow windows. Individual projects retain their groups. Select a project and use the pencil beside its name to rename it; its groups and session assignments stay in place, and Kanban uses the new name. Filter sessions by their last update with Today, Last 3 days, Last 7 days, or an inclusive custom date range in local time.
 
 Notifications show a shrinking bar until automatic dismissal. Dragging pauses dismissal and starts a fresh countdown when released; notifications set to stay open have no countdown bar.
 
@@ -41,7 +45,7 @@ Notifications show a shrinking bar until automatic dismissal. Dragging pauses di
 
 Requires an **Apple Silicon Mac with macOS 13 or later**.
 
-1. Download `KlipRun-0.0.39-macos-arm64.zip` from the [latest release](https://github.com/klipbn/kliprun_desktop/releases/latest).
+1. Download `KlipRun-0.0.40-macos-arm64.zip` from the [latest release](https://github.com/klipbn/kliprun_desktop/releases/latest).
 2. Unzip it and move `KlipRun.app` to **Applications**.
 3. Open the app. If macOS blocks it, go to **System Settings → Privacy & Security → Open Anyway** (the build is signed locally, not notarized).
 
