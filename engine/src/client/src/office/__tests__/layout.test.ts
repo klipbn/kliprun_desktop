@@ -13,6 +13,14 @@ function card(id: string, overrides: Partial<CardPayload> = {}): CardPayload {
 }
 const build = (cards: CardPayload[], plan: OfficeLayout = 'loft', aspect = 2) => buildOfficeLayout(cards, updatePlacements(new Map(), cards, 1000), plan, aspect);
 
+test('new environments give each working coworker one workstation', () => {
+  const cards = [card('lead'), card('helper', { parent_id: 'lead' }), card('other')];
+  for (const plan of ['orbital', 'greenhouse', 'arcade', 'factory', 'horde'] as const) {
+    const world = build(cards, plan);
+    expect(world.furniture.filter(item => item.kind === 'desk')).toHaveLength(3);
+  }
+});
+
 test('families are kept together even when children sort before their parent; input order does not move desks', () => {
   const cards = [card('z-lead'), card('a-child', { parent_id: 'z-lead' }), card('m-other'), card('b-grandchild', { parent_id: 'a-child' })];
   for (const plan of Object.keys(OFFICE_LAYOUTS) as OfficeLayout[]) {

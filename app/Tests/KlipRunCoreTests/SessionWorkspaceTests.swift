@@ -2,6 +2,23 @@ import Foundation
 import Testing
 @testable import KlipRunCore
 
+@Test func hiddenSessionsPersistAndInvalidVisibilityDoesNotOverwriteWorkspace() throws {
+    let suite = "KlipRun-workspace-hidden-\(UUID().uuidString)"
+    let defaults = UserDefaults(suiteName: suite)!
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let store = SessionWorkspace(defaults: defaults)
+    var message: [String: Any] = ["version": 1, "projects": [], "assignments": [:], "favorites": [], "collapsed": [], "sidebarCollapsed": false, "hiddenSessions": ["parent", "child"]]
+    #expect(store.set(message))
+    let saved = SessionWorkspace(defaults: defaults).json
+    let restored = try #require(try JSONSerialization.jsonObject(with: Data(saved.utf8)) as? [String: Any])
+    #expect((restored["hiddenSessions"] as? [String]) == ["parent", "child"])
+    for invalid: Any in [["parent", "parent"], [""], ["bad\0id"], "parent", [1]] {
+        message["hiddenSessions"] = invalid
+        #expect(!store.set(message))
+        #expect(store.json == saved)
+    }
+}
+
 @Test func sessionWorkspacePersistsGroupsAndRejectsCrossProjectAssignments() throws {
     let suite = "KlipRun-workspace-\(UUID().uuidString)"
     let defaults = UserDefaults(suiteName: suite)!

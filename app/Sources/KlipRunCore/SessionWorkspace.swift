@@ -15,6 +15,7 @@ public struct SessionWorkspace {
         let collapsed: [String]
         let sidebarCollapsed: Bool
         let sidebarWidth: Double?
+        let hiddenSessions: [String]?
     }
     private static let empty = "{\"version\":1,\"projects\":[],\"assignments\":{},\"favorites\":[],\"collapsed\":[],\"sidebarCollapsed\":false}"
 
@@ -28,6 +29,7 @@ public struct SessionWorkspace {
               Set(value.projects.map(\.id)).count == value.projects.count,
               Set(value.projects.map { $0.name.lowercased() }).count == value.projects.count else { return false }
         if let width = value.sidebarWidth, !width.isFinite || !(118...480).contains(width) { return false }
+        if let hidden = value.hiddenSessions, !strings(hidden, 100000) { return false }
         for project in value.projects {
             guard text(project.id, 200), text(project.name, 60), project.groups.count <= 200,
                   Set(project.groups.map(\.id)).count == project.groups.count,

@@ -3,6 +3,7 @@ import {
   Bot,
   CircleAlert,
   CircleHelp,
+  EyeOff,
   Folder,
   GitBranch,
   GitMerge,
@@ -54,9 +55,12 @@ interface Props {
   priorities: CardPriorities;
   onPriorityChange: (id: string, priority: CardPriority | null) => void;
   onSelect: (id: string) => void;
+  projectNames: Record<string, string>;
+  parentProjectName?: string;
+  onHide: (id: string) => void;
 }
 
-export const SessionCard = memo(function SessionCard({ card, depth, selectedId, activeTerminalId, now, isRead, priorities, onPriorityChange, onSelect }: Props) {
+export const SessionCard = memo(function SessionCard({ card, depth, selectedId, activeTerminalId, now, isRead, priorities, onPriorityChange, onSelect, projectNames, parentProjectName, onHide }: Props) {
   const selected = card.session_id === selectedId;
   const unresolved = card.terminal?.session_id === null;
   const activeTerminal = card.session_id === activeTerminalId;
@@ -64,6 +68,7 @@ export const SessionCard = memo(function SessionCard({ card, depth, selectedId, 
   const priority = priorities[card.session_id];
   const isAttention = card.column === "attention";
   const isRunning = card.column === "running";
+  const projectName = projectNames[card.session_id] ?? parentProjectName ?? "No project";
 
   const actionLine = unresolved ? "Connecting session…" : isAttention
     ? "⚡ Needs your input"
@@ -108,6 +113,15 @@ export const SessionCard = memo(function SessionCard({ card, depth, selectedId, 
         <span className="text-xs text-text-secondary shrink-0">
           {formatRelativeTimeVerbose(card.last_event_at || null)}
         </span>
+        <button type="button" aria-label={`Hide ${card.title || "Untitled Session"}`} title="Hide from Kanban and Office"
+          onClick={event => { event.stopPropagation(); onHide(card.session_id); }}
+          className="shrink-0 rounded p-1 text-text-secondary hover:bg-white/10 hover:text-text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent">
+          <EyeOff className="w-3.5 h-3.5" />
+        </button>
+      </div>
+
+      <div className="flex items-center gap-1 pl-6 min-w-0 text-[11px] text-text-secondary" title={`Project: ${projectName}`} data-testid="card-project">
+        <Folder className="w-3 h-3 shrink-0" /><span className="truncate">{projectName}</span>
       </div>
 
       <div className="flex flex-wrap items-center gap-2 pl-6 w-full min-w-0 text-xs">
@@ -244,6 +258,9 @@ export const SessionCard = memo(function SessionCard({ card, depth, selectedId, 
               priorities={priorities}
               onPriorityChange={onPriorityChange}
               onSelect={onSelect}
+              projectNames={projectNames}
+              parentProjectName={projectName}
+              onHide={onHide}
             />
           ))}
         </div>

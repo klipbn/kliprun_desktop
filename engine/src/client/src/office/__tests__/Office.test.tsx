@@ -270,11 +270,11 @@ test("moving or removing one coworker leaves holes instead of compacting neighbo
   expect(placement.get("d")!.seat).toBe(0);
 });
 
-test('office offers all three live floor plans and keeps only observed coworkers', () => {
+test('office offers every environment and keeps only observed coworkers', () => {
   const html = renderToStaticMarkup(<Office isRead={readAll} now={120000} board={board([
     card('lead', { children: [card('helper', { parent_id: 'lead' })] }),
   ])} onSelect={() => {}} />);
-  for (const name of ['Shared loft', 'Team rooms', 'Long studio']) expect(html).toContain(name);
+  for (const name of ['Shared loft', 'Team rooms', 'Long studio', 'Orbital Station', 'Greenhouse', 'Neon Arcade', 'Soviet Factory', 'Golden Horde']) expect(html).toContain(name);
   expect(html).toContain('data-office-parent="lead"');
   expect([...html.matchAll(/data-session-id="([^"]+)"/g)].map(m => m[1]).sort()).toEqual(['helper', 'lead']);
   expect(html).not.toContain('Call subagents');

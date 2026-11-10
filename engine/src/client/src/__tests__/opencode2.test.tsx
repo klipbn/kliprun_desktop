@@ -6,6 +6,7 @@ import { HarnessIcon } from "../components/HarnessIcon";
 import { sourceColor, sourceName } from "../statistics/format";
 import { UsageDashboard } from "../quota/Usage";
 import Sessions from "../sessions/Sessions";
+import { emptyWorkspace } from "../sessions/model";
 
 const card: CardPayload = {
   source: "opencode2", session_id: "opencode2:ses_demo", title: "V2 session", directory: "/demo", directory_name: "demo",
@@ -17,6 +18,7 @@ const card: CardPayload = {
 
 test("OpenCode 2 cards keep their source, agent and existing OpenCode artwork", () => {
   const html = renderToStaticMarkup(<SessionCard card={card} depth={0} selectedId={null} activeTerminalId={null} now={0}
+    projectNames={{}} onHide={() => {}}
     isRead={() => false} priorities={{}} onPriorityChange={() => {}} onSelect={() => {}} />);
   expect(html).toContain("OpenCode 2");
   expect(html).toContain(">build</span>");
@@ -31,6 +33,7 @@ test("OpenCode 2 statistics has a distinct name and series color", () => {
 
 test("Sessions and Usage expose an OpenCode 2 history filter", () => {
   const sessions = renderToStaticMarkup(<Sessions sessions={[]} cards={new Map()} pending={false} error={null}
+    workspace={emptyWorkspace()} onWorkspaceChange={() => {}}
     selectedId={null} onRetry={() => {}} onSelect={() => {}} />);
   const usage = renderToStaticMarkup(<UsageDashboard quotas={{}} pending={[]} errors={{}} now={0} onRefresh={() => {}} />);
   for (const html of [sessions, usage]) expect(html).toContain('<option value="opencode2">OpenCode 2</option>');

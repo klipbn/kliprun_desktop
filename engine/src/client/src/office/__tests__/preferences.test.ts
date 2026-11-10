@@ -7,6 +7,18 @@ class Storage {
   setItem(_key: string, value: string) { this.value = value; }
 }
 
+test('all five new offices persist through browser storage and the native bridge', () => {
+  for (const layout of ['orbital', 'greenhouse', 'arcade', 'factory', 'horde'] as const) {
+    const storage = new Storage();
+    let persisted: unknown;
+    const native = { webkit: { messageHandlers: { officePreferences: { postMessage(value: unknown) { persisted = value; } } } } };
+    const value = { layout, labels: true, links: false, animate: false };
+    saveOfficePreferences(value, storage, native);
+    expect(loadOfficePreferences(storage, {})).toEqual(value);
+    expect(loadOfficePreferences(new Storage(), { kliprunOfficePreferences: persisted })).toEqual(value);
+  }
+});
+
 test('office choice survives a new origin through the native bridge', () => {
   let persisted: unknown;
   const host = { webkit: { messageHandlers: { officePreferences: { postMessage(value: unknown) { persisted = value; } } } } };

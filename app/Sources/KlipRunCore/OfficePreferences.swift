@@ -1,6 +1,7 @@
 import Foundation
 
 public struct OfficePreferences: Codable, Equatable {
+    private static let layouts: Set<String> = ["loft", "pods", "studio", "orbital", "greenhouse", "arcade", "factory", "horde"]
     public let layout: String
     public let labels: Bool
     public let links: Bool
@@ -8,14 +9,14 @@ public struct OfficePreferences: Codable, Equatable {
 
     public init(defaults: UserDefaults = .standard) {
         let saved = defaults.string(forKey: "office.layout") ?? "loft"
-        layout = ["loft", "pods", "studio"].contains(saved) ? saved : "loft"
+        layout = Self.layouts.contains(saved) ? saved : "loft"
         labels = defaults.object(forKey: "office.labels") as? Bool ?? true
         links = defaults.object(forKey: "office.links") as? Bool ?? true
         animate = defaults.object(forKey: "office.animate") as? Bool ?? true
     }
 
     public init?(message: [String: Any]) {
-        guard let layout = message["layout"] as? String, ["loft", "pods", "studio"].contains(layout),
+        guard let layout = message["layout"] as? String, Self.layouts.contains(layout),
               let labels = message["labels"] as? Bool, let links = message["links"] as? Bool,
               let animate = message["animate"] as? Bool else { return nil }
         self.layout = layout

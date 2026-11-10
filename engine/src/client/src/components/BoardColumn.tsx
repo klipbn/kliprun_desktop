@@ -37,9 +37,11 @@ interface Props {
   priorities: CardPriorities;
   onPriorityChange: (id: string, priority: CardPriority | null) => void;
   onSelect: (id: string) => void;
+  projectNames: Record<string, string>;
+  onHide: (id: string) => void;
 }
 
-export function BoardColumn({ columnKey, column, selectedId, activeTerminalId, now, isRead, priorities, onPriorityChange, onSelect, order, onOrderChange }: Props) {
+export function BoardColumn({ columnKey, column, selectedId, activeTerminalId, now, isRead, priorities, onPriorityChange, onSelect, order, onOrderChange, projectNames, onHide }: Props) {
   const title = COLUMN_TITLES[columnKey];
   const highlight = columnKey === "attention" && column.count > 0;
 
@@ -114,6 +116,8 @@ export function BoardColumn({ columnKey, column, selectedId, activeTerminalId, n
                   priorities={priorities}
                   onPriorityChange={onPriorityChange}
                   onSelect={onSelect}
+                  projectNames={projectNames}
+                  onHide={onHide}
                 />
             </div>
           ))

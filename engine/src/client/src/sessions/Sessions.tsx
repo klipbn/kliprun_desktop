@@ -1,14 +1,16 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type FormEvent } from "react";
-import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Clock3, Folder, FolderMinus, History, Plus, Search, SquareTerminal, X } from "lucide-react";
+import { ChevronDown, ChevronRight, ChevronsDownUp, ChevronsUpDown, Clock3, Folder, FolderMinus, History, Pencil, Plus, Search, SquareTerminal, X } from "lucide-react";
 import type { CatalogSession } from "@shared/usage";
 import type { CardPayload } from "@shared/types";
 import { HarnessIcon } from "../components/HarnessIcon";
 import { duration as formatDuration, sourceName } from "../statistics/format";
-import { createGroup, createProject, groupFor, loadWorkspace, moveSessions, projectFor, saveWorkspace, sortSessions, sessionUpdatedRange, type SessionDatePeriod, type SessionWorkspace } from "./model";
+import { createGroup, createProject, groupFor, moveSessions, projectFor, renameProject, saveWorkspace, sortSessions, sessionUpdatedRange, type SessionDatePeriod, type SessionWorkspace } from "./model";
 import { SessionMoveMenu } from "./SessionMoveMenu";
 import "./sessions.css";
 
 interface Props {
+  workspace: SessionWorkspace;
+  onWorkspaceChange: (next: SessionWorkspace) => void;
   menuRequest?: "new-project" | "find" | null;
   onMenuRequestHandled?: () => void;
   sessions: CatalogSession[];
@@ -21,7 +23,7 @@ interface Props {
   onResume?: (id: string, directory: string) => void;
 }
 type View = { kind: "all" | "unassigned" } | { kind: "project"; id: string };
-type Dialog = { kind: "project" } | { kind: "group"; projectId: string };
+type Dialog = { kind: "project" } | { kind: "group"; projectId: string } | { kind: "rename-project"; projectId: string; name: string };
 interface Section { id: string; name: string; rows: CatalogSession[]; projectId?: string | null; groupId?: string | null }
 const PAGE_SIZE = 100;
 const duration = (value: number | null) => value === null ? "—" : formatDuration(value);
@@ -31,8 +33,7 @@ function updated(at: number) {
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
-export default function Sessions({ menuRequest, onMenuRequestHandled, sessions, cards, pending, error, selectedId, onRetry, onSelect, onResume }: Props) {
-  const [state, setState] = useState(loadWorkspace);
+export default function Sessions({ workspace: state, onWorkspaceChange, menuRequest, onMenuRequestHandled, sessions, cards, pending, error, selectedId, onRetry, onSelect, onResume }: Props) {
   const workspace = useRef<HTMLElement>(null);
   const sidebar = useRef<HTMLElement>(null);
   const resize = useRef<{ x: number; start: number; width: number } | null>(null);
@@ -77,7 +78,7 @@ export default function Sessions({ menuRequest, onMenuRequestHandled, sessions, 
   const heading = currentProject?.name ?? (view.kind === "unassigned" ? "No project" : "All sessions");
   const grouped = !!currentProject && grouping === "project";
   const change = (next: SessionWorkspace) => {
-    try { saveWorkspace(next); setState(next); setFailure(null); return true; }
+    try { saveWorkspace(next); onWorkspaceChange(next); setFailure(null); return true; }
     catch (err) { setFailure(err instanceof Error ? err.message : "Unable to save workspace."); return false; }
   };
   const finishResize = () => {
@@ -161,7 +162,8 @@ export default function Sessions({ menuRequest, onMenuRequestHandled, sessions, 
         setSidebarWidth(width); change({ ...state, sidebarWidth: width });
       }} />
     <div className="sw-content">
-      <header className="sw-toolbar"><div className="sw-title"><h1 title={heading}>{heading}</h1>{grouped && <button className="sw-icon" aria-label={allCollapsed ? "Expand all groups" : "Collapse all groups"} title={allCollapsed ? "Expand all groups" : "Collapse all groups"} disabled={!sections.length}
+      <header className="sw-toolbar"><div className="sw-title"><h1 title={heading}>{heading}</h1>{currentProject && <button className="sw-icon" aria-label="Rename project" title="Rename project"
+        onClick={() => setDialog({ kind: "rename-project", projectId: currentProject.id, name: currentProject.name })}><Pencil /></button>}{grouped && <button className="sw-icon" aria-label={allCollapsed ? "Expand all groups" : "Collapse all groups"} title={allCollapsed ? "Expand all groups" : "Collapse all groups"} disabled={!sections.length}
         onClick={() => change({ ...state, collapsed: allCollapsed ? state.collapsed.filter(id => !sections.some(s => s.id === id)) : [...new Set([...state.collapsed, ...sections.map(s => s.id)])] })}>{allCollapsed ? <ChevronsUpDown /> : <ChevronsDownUp />}</button>}</div>
         <div className="sw-filters">{currentProject && <button onClick={() => setDialog({ kind: "group", projectId: currentProject.id })}><Plus /> New group</button>}
           <label className="sw-search"><Search /><input ref={searchInput} type="search" aria-label="Search sessions" placeholder="Search sessions…" maxLength={200} value={search} onChange={e => setSearch(e.target.value)} /></label>
@@ -218,6 +220,7 @@ export default function Sessions({ menuRequest, onMenuRequestHandled, sessions, 
       onMove={target => move(moveMenu.ids, target.projectId, target.groupId)} onNewProject={() => setDialog({ kind: "project" })}
       onClose={restoreFocus => { if (restoreFocus) moveMenu.anchor.focus({ preventScroll: true }); setMoveMenu(null); }} />}
     {dialog && <WorkspaceDialog dialog={dialog} onClose={() => setDialog(null)} onCreate={(name) => {
+      if (dialog.kind === "rename-project") return change(renameProject(state, dialog.projectId, name));
       const id = crypto.randomUUID();
       const next = dialog.kind === "group" ? createGroup(state, dialog.projectId, id, name) : createProject(state, id, name);
       if (!change(next)) return false;
@@ -230,18 +233,18 @@ export default function Sessions({ menuRequest, onMenuRequestHandled, sessions, 
 
 function WorkspaceDialog({ dialog, onClose, onCreate }: { dialog: Dialog; onClose: () => void; onCreate: (name: string) => boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
-  const [name, setName] = useState("");
+  const [name, setName] = useState(dialog.kind === "rename-project" ? dialog.name : "");
   const [error, setError] = useState("");
-  useEffect(() => { ref.current?.showModal(); }, []);
+  useEffect(() => { ref.current?.showModal(); ref.current?.querySelector("input")?.select(); }, []);
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    try { if (onCreate(name)) onClose(); }
+    try { if (onCreate(name)) onClose(); else setError("Unable to save changes. Please try again."); }
     catch (err) { setError(err instanceof Error ? err.message : "Unable to save changes."); }
   };
   return <dialog className="sw-dialog" ref={ref} onClose={onClose} aria-labelledby="sw-dialog-title"><form onSubmit={submit}>
-    <h2 id="sw-dialog-title">{dialog.kind === "group" ? "New group" : "New project"}</h2>
+    <h2 id="sw-dialog-title">{dialog.kind === "rename-project" ? "Rename project" : dialog.kind === "group" ? "New group" : "New project"}</h2>
     <label htmlFor="sw-name">{dialog.kind === "group" ? "Group name" : "Project name"}</label><input autoFocus id="sw-name" required maxLength={60} autoComplete="off" value={name} onChange={e => { setName(e.target.value); setError(""); }} />
     {error && <p role="alert" className="sw-dialog-error">{error}</p>}
-    <footer><button type="button" onClick={onClose}>Cancel</button><button type="submit" className="sw-primary">{dialog.kind === "group" ? "Create group" : "Create project"}</button></footer>
+    <footer><button type="button" onClick={onClose}>Cancel</button><button type="submit" className="sw-primary">{dialog.kind === "rename-project" ? "Save" : dialog.kind === "group" ? "Create group" : "Create project"}</button></footer>
   </form></dialog>;
 }

@@ -11,16 +11,21 @@ fictional model IDs, checks keyboard selection, custom IDs, agent switching, pre
 publication settings and menus at 1440×900, 900×600, 500×500 and 900×320 in dark and light
 themes. Review images stay in `/private/tmp`; the test starts no agents and publishes nothing.
 
-All twenty-one current screenshots were captured from **KlipRun Desktop 0.0.39** on **2026-11-06**, using Graphite. The original palette is named Midnight. Session IDs, titles, project paths, models, priority markers, Git metadata, quotas, and usage totals come only from [`mock-api.json`](mock-api.json). The preview fixes the clock to the fixture’s `board.generated_at` (2026-10-14), supplies a stub desktop bridge, and disables Office motion. No live engine, user session store, credentials, quota API, or agent process is used.
+All twenty-six current screenshots were captured from **KlipRun Desktop 0.0.40** on **2026-11-10**, using Graphite. The original palette is named Midnight. Session IDs, titles, project paths, models, priority markers, Git metadata, quotas, and usage totals come only from [`mock-api.json`](mock-api.json). The preview fixes the clock to the fixture’s `board.generated_at` (2026-10-14), supplies a stub desktop bridge, and disables Office motion. No live engine, user session store, credentials, quota API, or agent process is used.
 
 | File | Size | Example shown |
 | --- | --- | --- |
-| [`kanban.png`](kanban.png) | 1440 × 900 | Kanban columns, nested subagent, and synthetic Question, Urgent, Warning, Blocked and Low markers |
+| [`kanban.png`](kanban.png) | 1440 × 900 | Kanban columns, assigned projects, hide controls, nested subagent, and synthetic priority markers |
 | [`kanban-details.png`](kanban-details.png) | 1440 × 900 | Selected Implement search API session and the default Agents T details tab |
 | [`sessions.png`](sessions.png) | 1440 × 900 | Flat sessions sorted by last update, No project navigation, agent/date filters, and project assignments |
 | [`session-groups.png`](session-groups.png) | 1440 × 900 | Aurora with Research (2), Work (1), and Uncategorized (1) |
 | [`desktop-terminal.png`](desktop-terminal.png) | 1920 × 1080 | Synthetic terminal on the left, Kanban in the center, and selected session details on the right |
 | [`office.png`](office.png) | 1600 × 1200 | Fictional parent/helper team, Shared loft, model labels, and floor-plan controls |
+| [`office-orbital.png`](office-orbital.png) | 1600 × 1200 | Orbital Station, Earth observation window and flight consoles |
+| [`office-greenhouse.png`](office-greenhouse.png) | 1600 × 1200 | Greenhouse with project rooms, hanging plants and potting benches |
+| [`office-arcade.png`](office-arcade.png) | 1600 × 1200 | Neon Arcade, game cabinets and high-score lounge |
+| [`office-factory.png`](office-factory.png) | 1600 × 1200 | Soviet Factory with metal lathes, overhead crane and shift briefing |
+| [`office-horde.png`](office-horde.png) | 1600 × 1200 | Golden Horde, yurts, maps, carpets and camp cauldron |
 | [`statistics.png`](statistics.png) | 1600 × 1600 | Last 30 days, latest sessions, Daily token activity, and composition in UTC |
 | [`statistics-weekly.png`](statistics-weekly.png) | 1600 × 1600 | Weekly token activity for the same fictional dataset |
 | [`usage.png`](usage.png) | 1600 × 1600 | Compact token total, current plan limits, Daily / Weekly / Cumulative token usage, annual activity calendar, and separate source/model/project cards |
@@ -67,9 +72,13 @@ The Sessions catalog combines `recent_sessions.sessions` with observed runtime/m
 
 Build the client with `cd engine/src/client && bun run build`, then start `bun docs/screenshots/preview.ts` from the repository root. The fixture-only server binds to `127.0.0.1:18796` (override with `KLIPRUN_PREVIEW_PORT`) and serves the built client without starting a live engine.
 
+[`../../scripts/kanban-visibility.test.js`](../../scripts/kanban-visibility.test.js) checks project rename, cancellation and duplicate validation, project labels inherited by helpers, hide/restore in Kanban and Office, reload persistence and independently hidden helpers at 1440 and 600 pixels in dark and light themes. It uses only `mock-api.json` through the fixture preview on port 18857; review screenshots remain in `/private/tmp`.
+
+[`../../scripts/office-environments.test.js`](../../scripts/office-environments.test.js) checks the five new Office scenes, saved selection, zoom, settings and normal/narrow/short windows using only the fixture preview on port 18858. `office-density.test.js` and `office-exit.test.js` cover all eight environments, including crowded floors and animated departures. Review screenshots stay in `/private/tmp`; the five Office gallery images use the same fixture. Append `?office=orbital`, `greenhouse`, `arcade`, `factory`, or `horde` to the preview's `/office` URL to open a specific scene directly; this parameter exists only in the fixture preview.
+
 [`../../scripts/git-repository-picker.test.js`](../../scripts/git-repository-picker.test.js) checks the searchable Git dropdown, keyboard selection, empty searches, and popup bounds in three window sizes. [`../../scripts/statistics-latest.test.js`](../../scripts/statistics-latest.test.js) checks the latest-session count, ordering, saved selection, detail navigation, small layouts, and empty/error states. These checks and the committed screenshots use the same fictional dataset.
 
-[`capture-all.js`](capture-all.js) is an async Playwright callback taking `(page, outputDirectory = "docs/screenshots", base = "http://127.0.0.1:18796")`. It captures the ten current non-Git images, checks the UI version and provider names, and rejects external requests. Invoke it with a directory on the Playwright host, or run from the repository root to use the default directory. [`capture-usage.js`](capture-usage.js) remains available for capturing Usage alone.
+[`capture-all.js`](capture-all.js) is an async Playwright callback taking `(page, outputDirectory = "docs/screenshots", base = "http://127.0.0.1:18796")`. It captures the fifteen current non-Git images, checks the UI version and provider names, and rejects external requests. Invoke it with a directory on the Playwright host, or run from the repository root to use the default directory. [`capture-usage.js`](capture-usage.js) remains available for capturing Usage alone.
 
 `desktop-terminal.png` uses [`terminal-demo.html`](terminal-demo.html), available at `/__demo/terminal-demo.html`, with a synthetic terminal on the left and the fixture-backed client in an iframe on the right. The capture selects **Implement search API** to show its details beside Kanban. The terminal transcript and tabs are static fictional content with white tab labels and the Graphite palette; this composition never launches an agent or captures a real terminal.
 
@@ -195,3 +204,5 @@ The Sessions workspace check now verifies flat, newest-first All sessions and No
 The 0.0.38 release recaptures all 21 gallery images using the same fictional fixture. Usage shows compact plan cards, linked agent filters, Daily / Weekly / Cumulative token usage and an annual calendar; Sources, Top models and Top projects are separate cards. Sessions shows a flat updated-first list with No project and date presets. Weekly-only Codex, long detail titles and small layouts are verified separately. All capture callbacks made zero external requests.
 
 The 0.0.39 release recaptures all 21 gallery images using only `mock-api.json`, with zero external requests. Sessions now shows assigned project names directly in rows, in a Project column at wide sizes and below the session title in narrow windows. Native notification countdowns and release notes for an up-to-date installation are checked separately with disposable preferences and mocked release metadata; review images remain in `/private/tmp`.
+
+The 0.0.40 release refreshes all 21 existing images and adds five Office scenes, using only `mock-api.json` with zero external requests. Kanban now shows the same fictional project assignments as Sessions. The hide/restore, project rename, saved Office selection, narrow layouts, crowded floors and animated departures are checked separately with the fixture callbacks; review images stay in `/private/tmp`.

@@ -4,6 +4,15 @@ Notable changes to KlipRun Desktop are recorded here. Versions use [Semantic Ver
 
 ## [Unreleased]
 
+## [0.0.40] - 2026-11-10
+
+### Added
+
+- Add five Office environments: Orbital Station, Greenhouse, Neon Arcade, Soviet Factory, and Golden Horde, each with distinct scenery and furniture, a responsive picker, and saved selection.
+- Hide Kanban cards and their helpers together with their Office characters, and restore them from Hidden cards. Visibility survives restarts and leaves sessions available in Sessions.
+- Show assigned Sessions projects on Kanban cards, including inherited helper projects and No project for unassigned sessions.
+- Rename projects in Sessions while preserving groups and session assignments, with the new name reflected on Kanban.
+
 ## [0.0.39] - 2026-11-06
 
 ### Added
