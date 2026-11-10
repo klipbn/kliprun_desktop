@@ -2,7 +2,7 @@ import Foundation
 import Testing
 @testable import KlipRunCore
 
-@Test(arguments: ["loft", "pods", "studio"])
+@Test(arguments: ["loft", "pods", "studio", "orbital", "greenhouse", "arcade", "factory", "horde"])
 func officeChoicesSurviveRelaunch(_ layout: String) throws {
     let suite = "local.kliprun.office-tests.\(UUID().uuidString)"
     let defaults = UserDefaults(suiteName: suite)!

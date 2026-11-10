@@ -143,7 +143,7 @@ export function Scene({ skin, world, residents, departures, onDeparture, placeme
         const bounds = event.currentTarget.getBoundingClientRect(), scale = Math.min(bounds.width / viewWidth, bounds.height / viewHeight);
         setCamera(c => ({ ...c, x: drag.current!.cx - (event.clientX - drag.current!.x) / scale, y: drag.current!.cy - (event.clientY - drag.current!.y) / scale }));
       }} onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }}>
-      <Scenery world={world} waiting={residents.filter(c => !departures.has(c.session_id) && stateFor(c) === 'waiting').length} />
+      <Scenery layout={preferences.layout} world={world} waiting={residents.filter(c => !departures.has(c.session_id) && stateFor(c) === 'waiting').length} />
       <g className="office-team-links" aria-hidden="true">{residents.filter(c => !departures.has(c.session_id) && c.parent_id && !departures.has(c.parent_id) && world.spots.has(c.parent_id)).map(c => <path key={c.session_id}
         ref={element => { if (element) links.current.set(c.session_id, element); else links.current.delete(c.session_id); }} />)}</g>
       {residents.map(card => {

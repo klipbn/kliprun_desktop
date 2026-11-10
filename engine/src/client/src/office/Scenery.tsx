@@ -1,5 +1,7 @@
 import { useId } from 'react';
 import type { Furniture, OfficeWorld } from './layout';
+import type { OfficeLayout } from './preferences';
+import { ThemedScenery } from './ThemedScenery';
 
 function Window({ x, width = 130 }: { x: number; width?: number }) {
   return <g transform={`translate(${x} 22)`}>
@@ -65,8 +67,9 @@ function ObjectArt({ item }: { item: Furniture }) {
   return null;
 }
 
-export function Scenery({ world, waiting }: { world: OfficeWorld; waiting: number }) {
+export function Scenery({ world, waiting, layout }: { world: OfficeWorld; waiting: number; layout: OfficeLayout }) {
   const id = useId().replace(/:/g, '');
+  if (layout !== 'loft' && layout !== 'pods' && layout !== 'studio') return <ThemedScenery world={world} waiting={waiting} theme={layout} />;
   return <g aria-hidden="true">
     <defs>
       <pattern id={`${id}wood`} width="120" height="60" patternUnits="userSpaceOnUse"><rect width="120" height="60" fill="#344843" />

@@ -39,7 +39,7 @@ async (page, base = 'http://127.0.0.1:19876', skin = 'default') => {
     board=clone(original);await refresh();
     await p.waitForFunction(id=>document.querySelector(`[data-session-id="${id}"]`)?.dataset.officeState==='working',helperId,{polling:50});
     check(await actor(helperId).count()===1,'Reappearing helper cancels departure without duplicate');
-    for(const layout of ['Shared loft','Team rooms','Long studio']) {
+    for(const layout of ['Shared loft','Team rooms','Long studio','Orbital Station','Greenhouse','Neon Arcade','Soviet Factory','Golden Horde']) {
       board=clone(original);await refresh();await actor(helperId).waitFor();await p.getByRole('button',{name:layout,exact:true}).click();
       board.columns.running.cards=board.columns.running.cards.filter(c=>c.session_id!==leadId);
       await refresh();await p.waitForFunction(id=>document.querySelector(`[data-session-id="${id}"]`)?.dataset.officeState==='leaving',leadId,{polling:50});

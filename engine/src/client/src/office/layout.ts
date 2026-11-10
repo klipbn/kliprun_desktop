@@ -26,7 +26,9 @@ export function officeResidents(cards: CardPayload[]): CardPayload[] {
   return result;
 }
 
-export function buildOfficeLayout(cards: CardPayload[], placements: Map<string, OfficePlacement>, plan: OfficeLayout, aspect: number): OfficeWorld {
+export function buildOfficeLayout(cards: CardPayload[], placements: Map<string, OfficePlacement>, layout: OfficeLayout, aspect: number): OfficeWorld {
+  const plan = layout === 'orbital' ? 'loft' : layout === 'greenhouse' || layout === 'horde' ? 'pods'
+    : layout === 'arcade' || layout === 'factory' ? 'studio' : layout;
   const byId = new Map(cards.map(c => [c.session_id, c]));
   const parents = new Set(cards.map(c => c.parent_id).filter(Boolean));
   const root = (c: CardPayload) => {

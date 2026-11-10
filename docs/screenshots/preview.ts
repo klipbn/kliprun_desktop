@@ -9,6 +9,7 @@ import { WorkflowRunner } from '../../engine/src/server/workflow/runner.ts';
 import { WorkflowStore } from '../../engine/src/server/workflow/store.ts';
 import { registerWorkflowRoutes } from '../../engine/src/server/workflow/routes.ts';
 import { parseRecentSessionsQuery } from "../../engine/src/server/usage/recent.ts";
+import { OFFICE_LAYOUTS } from "../../engine/src/client/src/office/preferences.ts";
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const fixture = await Bun.file(join(root, "docs/screenshots/mock-api.json")).json();
 let workflowClock = fixture.workflow.startedAt;
@@ -94,6 +95,9 @@ const server = Bun.serve({ hostname: "127.0.0.1", port: Number(process.env.KLIPR
   }
   const file = Bun.file(join(build, path));
   if (path !== "/" && await file.exists()) return new Response(file);
-  return new Response((await Bun.file(join(build, "index.html")).text()).replace("<head>", `<head>${clock}`), {headers:{"Content-Type":"text/html"}});
+  const officeLayout = url.searchParams.get("office");
+  const office = officeLayout && Object.hasOwn(OFFICE_LAYOUTS, officeLayout)
+    ? `<script>window.kliprunOfficePreferences=${JSON.stringify({ layout: officeLayout, labels: true, links: true, animate: true })};</script>` : "";
+  return new Response((await Bun.file(join(build, "index.html")).text()).replace("<head>", `<head>${clock}${office}`), {headers:{"Content-Type":"text/html"}});
 }});
 console.log(`Fixture-only preview: ${server.url}`);

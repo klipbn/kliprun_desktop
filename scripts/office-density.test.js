@@ -45,7 +45,7 @@ async (page, base = 'http://127.0.0.1:18796') => {
     await p.goto(base + '/office'); await p.locator('.office-resident').first().waitFor();
     for (const [width, height] of [[1440, 1000], [980, 660], [980, 330], [520, 660], [520, 330]]) {
       await p.setViewportSize({ width, height });
-      for (const name of ['Shared loft', 'Team rooms', 'Long studio']) {
+      for (const name of ['Shared loft', 'Team rooms', 'Long studio', 'Orbital Station', 'Greenhouse', 'Neon Arcade', 'Soviet Factory', 'Golden Horde']) {
         await choose(name);
         checks.push({ layout: name, width, height, ...await inspect(45) });
         if (width === 1440 || width === 520 && height === 660) await p.screenshot({ path: `/private/tmp/kliprun-office-density-${name.replaceAll(' ', '-')}-${width}.png` });
