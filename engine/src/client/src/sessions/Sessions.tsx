@@ -67,6 +67,7 @@ export default function Sessions({ workspace: state, onWorkspaceChange, menuRequ
   const [undo, setUndo] = useState<SessionWorkspace["assignments"] | null>(null);
   const [notice, setNotice] = useState("");
   const dragIds = useRef<string[]>([]);
+  const draggedProject = useRef<string | null>(null);
   const searchInput = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (!menuRequest) return;
@@ -126,6 +127,14 @@ export default function Sessions({ workspace: state, onWorkspaceChange, menuRequ
   };
   const dragOver = (event: DragEvent) => { if (dragIds.current.length) { event.preventDefault(); event.dataTransfer.dropEffect = "move"; event.currentTarget.classList.add("is-drop-target"); } };
   const dragLeave = (event: DragEvent) => event.currentTarget.classList.remove("is-drop-target");
+  const reorderProject = (id: string, to: number) => {
+    const from = state.projects.findIndex(project => project.id === id);
+    if (from < 0 || to < 0 || to >= state.projects.length || from === to) return;
+    const projects = [...state.projects];
+    const [project] = projects.splice(from, 1);
+    projects.splice(to, 0, project);
+    change({ ...state, projects });
+  };
 
   return <section ref={workspace} className="session-workspace" aria-label="Session workspace" data-resizing={resizing}
     style={sidebarWidth === undefined ? undefined : { "--sw-sidebar-width": `${Math.min(sidebarWidth, maximumWidth)}px` } as CSSProperties}>
@@ -134,9 +143,47 @@ export default function Sessions({ workspace: state, onWorkspaceChange, menuRequ
       <button className={view.kind === "unassigned" ? "is-active" : ""} onClick={() => navigate({ kind: "unassigned" })} aria-current={view.kind === "unassigned" ? "page" : undefined}
         onDragOver={dragOver} onDragLeave={dragLeave} onDrop={event => drop(event, null, null)}><FolderMinus /><span>No project</span><small>{sessions.filter(s => !projectFor(state, s.id)).length}</small></button>
       <div className="sw-project-heading"><button onClick={() => change({ ...state, sidebarCollapsed: !state.sidebarCollapsed })} aria-expanded={!state.sidebarCollapsed} aria-controls="sw-projects">{state.sidebarCollapsed ? <ChevronRight /> : <ChevronDown />}Projects</button><button className="sw-icon" onClick={() => setDialog({ kind: "project" })} aria-label="New project" title="New project"><Plus /></button></div>
-      <div id="sw-projects" hidden={state.sidebarCollapsed}>{state.projects.map(p => <button key={p.id} className={currentProject?.id === p.id ? "is-active" : ""} onClick={() => navigate({ kind: "project", id: p.id })}
-        onDragOver={dragOver} onDragLeave={dragLeave} onDrop={event => drop(event, p.id, null)} aria-current={currentProject?.id === p.id ? "page" : undefined} title={p.name}>
-        <Folder /><span>{p.name}</span><small>{sessions.filter(s => projectFor(state, s.id)?.id === p.id).length}</small></button>)}
+      <div id="sw-projects" hidden={state.sidebarCollapsed}>{state.projects.map((p, index) => <div className="sw-project-row" key={p.id}
+        onDragOver={event => {
+          if (!draggedProject.current) return dragOver(event);
+          if (draggedProject.current === p.id) return;
+          event.preventDefault();
+          event.dataTransfer.dropEffect = "move";
+          event.currentTarget.classList.add("is-drop-target");
+        }}
+        onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) dragLeave(event); }}
+        onDrop={event => {
+          const id = draggedProject.current;
+          if (!id) return drop(event, p.id, null);
+          event.preventDefault();
+          dragLeave(event);
+          draggedProject.current = null;
+          reorderProject(id, index);
+        }}>
+        <button className={currentProject?.id === p.id ? "is-active" : ""} onClick={() => navigate({ kind: "project", id: p.id })}
+          draggable={state.projects.length > 1}
+          onDragStart={event => {
+            draggedProject.current = p.id;
+            event.dataTransfer.setData("text/plain", p.id);
+            event.dataTransfer.effectAllowed = "move";
+          }}
+          onDragEnd={() => {
+            draggedProject.current = null;
+            sidebar.current?.querySelectorAll(".is-drop-target").forEach(element => element.classList.remove("is-drop-target"));
+          }}
+          onKeyDown={event => {
+            if (!event.altKey || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return;
+            event.preventDefault();
+            reorderProject(p.id, index + (event.key === "ArrowUp" ? -1 : 1));
+            event.currentTarget.focus({ preventScroll: true });
+          }}
+          aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown" aria-current={currentProject?.id === p.id ? "page" : undefined}
+          title={state.projects.length > 1 ? `${p.name} · Drag or press Alt + ↑/↓ to reorder` : p.name}>
+          <Folder /><span>{p.name}</span><small>{sessions.filter(s => projectFor(state, s.id)?.id === p.id).length}</small>
+        </button>
+        <button className="sw-icon" aria-label={`Rename project: ${p.name}`} title="Rename project"
+          onClick={() => setDialog({ kind: "rename-project", projectId: p.id, name: p.name })}><Pencil /></button>
+      </div>)}
         {!state.projects.length && <p className="sw-sidebar-hint">Create a project to organize sessions.</p>}
       </div>
     </aside>

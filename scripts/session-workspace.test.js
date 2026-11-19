@@ -127,6 +127,35 @@ async (page, base = "http://127.0.0.1:18839") => {
     check(await row('Fictional archive 0').isVisible(),'No project search resets pagination');
     await p.unroute('**/api/session-catalog'); await p.route('**/api/session-catalog',route=>route.fulfill({status:503,json:{error:'Unavailable'}}));
     await p.reload(); await p.getByRole('button',{name:'Retry',exact:true}).waitFor(); check((await p.locator('.sw-sidebar').innerText()).includes('aurora'),'Failure preserves organization');
-    check(!errors.length,errors.join('\n')); return {passed:true,checks:'Groups 2/1/1, bulk move, drag, undo, collapse, persistence, flat chronological views, No project, metrics, filters, Control+1–7, details, four sizes, pagination, catalog failure',errors};
+    await p.unroute('**/api/session-catalog');
+    await p.reload();
+    const projects = p.locator('#sw-projects button span');
+    const project = name => p.locator('#sw-projects button').filter({ has: p.getByText(name, { exact: true }) });
+    await p.setViewportSize({ width: 1440, height: 900 });
+    await project('atlas').dragTo(project('aurora'));
+    check((await projects.allTextContents()).join('|') === 'atlas|aurora', 'Drag reorders projects');
+    await project('atlas').press('Alt+ArrowDown');
+    check((await projects.allTextContents()).join('|') === 'aurora|atlas', 'Keyboard reorders projects');
+    check(await project('atlas').evaluate(el => document.activeElement === el), 'Keyboard reorder retains focus');
+    await row('Implement search API').dragTo(project('aurora'));
+    check(await row('Implement search API').locator('.sw-session-project').innerText() === 'aurora', 'Dropping a session still assigns it to the project');
+    check((await projects.allTextContents()).join('|') === 'aurora|atlas', 'Session drop leaves project order intact');
+    await click('Undo'); await click('Dismiss notice');
+    await p.setViewportSize({ width: 420, height: 850 });
+    await click('Rename project: aurora');
+    const nameInput = p.getByLabel('Project name', { exact: true });
+    check(await nameInput.inputValue() === 'aurora', 'Sidebar rename pre-fills the project name');
+    await nameInput.fill('atlas'); await click('Save');
+    check(await p.getByRole('alert').innerText() === 'This name is already in use.', 'Duplicate project name rejected');
+    await nameInput.fill('Аврора'); await click('Save');
+    check(await p.getByRole('heading', { name: 'All sessions', exact: true }).isVisible(), 'Sidebar rename keeps the current view');
+    await project('Аврора').press('Alt+ArrowDown');
+    await p.reload();
+    await project('Аврора').waitFor();
+    check((await projects.allTextContents()).join('|') === 'atlas|Аврора', 'Project order and name survive reload');
+    check(await p.locator('#sw-projects').evaluate(el => el.scrollWidth <= el.clientWidth), 'Project controls fit the narrow sidebar');
+    await view('Аврора');
+    check(await section('Research').locator('.sw-row').count() === 2, 'Renamed project retains its groups and sessions');
+    check(!errors.length,errors.join('\n')); return {passed:true,checks:'Groups, session moves, project reorder and rename, persistence, filters, navigation, responsive layouts, pagination, catalog failure',errors};
   } finally {await context.close();}
 }

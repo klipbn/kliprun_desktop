@@ -28,7 +28,7 @@ function ColumnIcon({ columnKey }: { columnKey: ColumnKey }) {
 interface Props {
   columnKey: ColumnKey;
   order: string[];
-  onOrderChange: (column: ColumnKey, ids: string[]) => void;
+  onOrderChange?: (column: ColumnKey, ids: string[]) => void;
   column: BoardColumnData;
   selectedId: string | null;
   activeTerminalId: string | null;
@@ -48,7 +48,7 @@ export function BoardColumn({ columnKey, column, selectedId, activeTerminalId, n
   const cards = orderedCards(column.cards, order);
   const [dropID, setDropID] = useState<string | null>(null);
   const dragType = `application/x-kliprun-card-${columnKey}`;
-  const move = (from: string, to: string) => onOrderChange(columnKey, moveCard(cards.map(card => card.session_id), from, to));
+  const move = (from: string, to: string) => onOrderChange?.(columnKey, moveCard(cards.map(card => card.session_id), from, to));
 
   return (
     <section
@@ -77,7 +77,7 @@ export function BoardColumn({ columnKey, column, selectedId, activeTerminalId, n
           </div>
         ) : (
           cards.map((card) => (
-            <div key={card.session_id} draggable tabIndex={0} aria-label={`Reorder ${card.title || "Untitled Session"}`}
+            <div key={card.session_id} draggable={!!onOrderChange} tabIndex={onOrderChange ? 0 : undefined} aria-label={onOrderChange ? `Reorder ${card.title || "Untitled Session"}` : undefined}
               className={`rounded-md outline-none focus-visible:ring-2 focus-visible:ring-accent ${dropID === card.session_id ? "ring-2 ring-accent" : ""}`}
               onDragStart={event => {
                 event.dataTransfer.setData(dragType, card.session_id);
@@ -88,20 +88,20 @@ export function BoardColumn({ columnKey, column, selectedId, activeTerminalId, n
               }}
               onDragEnd={() => setDropID(null)}
               onKeyDown={event => {
-                if (event.target !== event.currentTarget || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return;
+                if (!onOrderChange || event.target !== event.currentTarget || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return;
                 event.preventDefault();
                 const target = cards[cards.indexOf(card) + (event.key === "ArrowUp" ? -1 : 1)];
                 if (target) move(card.session_id, target.session_id);
               }}
               onDragOver={event => {
-                if (!event.dataTransfer.types.includes(dragType)) return;
+                if (!onOrderChange || !event.dataTransfer.types.includes(dragType)) return;
                 event.preventDefault();
                 event.dataTransfer.dropEffect = "move";
                 setDropID(card.session_id);
               }}
               onDragLeave={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropID(null); }}
               onDrop={event => {
-                if (!event.dataTransfer.types.includes(dragType)) return;
+                if (!onOrderChange || !event.dataTransfer.types.includes(dragType)) return;
                 event.preventDefault();
                 move(event.dataTransfer.getData(dragType), card.session_id);
                 setDropID(null);

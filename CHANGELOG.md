@@ -4,6 +4,14 @@ Notable changes to KlipRun Desktop are recorded here. Versions use [Semantic Ver
 
 ## [Unreleased]
 
+## [0.0.41] - 2026-11-19
+
+### Added
+
+- Search Kanban cards by text and combine the search with project, agent, and model filters.
+- Filter Kanban by project, agent, and model using values from visible cards. Choose No project to find unassigned sessions.
+- Reorder projects in the Sessions sidebar by dragging or using Option+↑/↓, and rename projects directly from the sidebar. The order and names survive restarts.
+
 ## [0.0.40] - 2026-11-10
 
 ### Added

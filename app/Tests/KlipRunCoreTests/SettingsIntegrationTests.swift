@@ -4,6 +4,15 @@ import AppKit
 import SwiftUI
 @testable import KlipRunDesktop
 
+@MainActor func clickSettings(_ window: NSWindow, at point: NSPoint) throws {
+    window.makeKeyAndOrderFront(nil)
+    for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+        NSApplication.shared.sendEvent(try #require(NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber, context: nil,
+            eventNumber: 1, clickCount: 1, pressure: type == .leftMouseDown ? 1 : 0)))
+    }
+}
+
 @MainActor @Test func agentsSettingsTabExposesModelCLIAndArgumentsForEachAgent() async throws {
     let suite = "local.kliprun.agent-settings.\(UUID().uuidString)"
     let defaults = UserDefaults(suiteName: suite)!
@@ -128,11 +137,16 @@ import SwiftUI
     func sliders() -> [NSSlider] {
         descendants(host).compactMap { $0 as? NSSlider }
     }
-    for _ in 0..<100 where sliders().count < 2 { try await Task.sleep(for: .milliseconds(20)) }
-    let slider = try #require(sliders().first)
-    #expect(slider.isEnabled)
-    slider.doubleValue = slider.minValue + (slider.maxValue - slider.minValue) * 7 / 9
-    slider.sendAction(slider.action, to: slider.target)
+    try await Task.sleep(for: .milliseconds(100))
+    if let slider = sliders().first {
+        #expect(slider.isEnabled)
+        slider.doubleValue = slider.minValue + (slider.maxValue - slider.minValue) * 7 / 9
+        slider.sendAction(slider.action, to: slider.target)
+    } else {
+        // Newer SwiftUI draws the track without an NSSlider. Click the 8× tick in the fixed-size overlay.
+        try clickSettings(window, at: NSPoint(x: 816, y: host.bounds.height - 596))
+        try await Task.sleep(for: .milliseconds(50))
+    }
     #expect(store.preferences.wheelSensitivity == 8 || store.preferences.smoothSensitivity == 8)
 }
 

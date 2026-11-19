@@ -40,11 +40,30 @@ import KlipRunCore
     func descendants(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(descendants) }
     try await Task.sleep(for: .milliseconds(80))
     host.layoutSubtreeIfNeeded()
-    let picker = try #require(descendants(host).compactMap { $0 as? NSPopUpButton }.first)
     let initial = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
     host.cacheDisplay(in: host.bounds, to: initial)
     try #require(initial.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: "/private/tmp/kliprun-terminal-settings-initial.png"))
-    try #require(picker.menu).performActionForItem(at: picker.indexOfItem(withTitle: "Dracula"))
+    let picker = descendants(host).compactMap { $0 as? NSPopUpButton }.first
+    if let picker {
+        try #require(picker.menu).performActionForItem(at: picker.indexOfItem(withTitle: "Dracula"))
+    } else {
+        // Newer SwiftUI draws the picker itself but still supplies an AppKit menu.
+        let observer = NotificationCenter.default.addObserver(forName: NSMenu.didBeginTrackingNotification,
+                                                               object: nil, queue: .main) { notification in
+            nonisolated(unsafe) let menu = notification.object as? NSMenu
+            MainActor.assumeIsolated {
+                guard let menu else { return }
+                let index = menu.indexOfItem(withTitle: "Dracula")
+                if index >= 0 { menu.performActionForItem(at: index) }
+                menu.cancelTracking()
+            }
+        }
+        defer { NotificationCenter.default.removeObserver(observer) }
+        try clickSettings(window, at: NSPoint(x: 250, y: host.bounds.height - 265))
+        for _ in 0..<20 where store.preferences.terminalTheme != "dracula" {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+    }
     try await Task.sleep(for: .milliseconds(50))
     #expect(store.preferences.terminalTheme == "dracula")
     #expect(AppPreferences(defaults: defaults).terminalTheme == "dracula")
@@ -53,7 +72,10 @@ import KlipRunCore
         store.updatePreferences { $0.terminalTheme = theme }
         try await Task.sleep(for: .milliseconds(50))
         host.layoutSubtreeIfNeeded()
-        #expect(picker.bounds.width < width - 60)
+        if let picker { #expect(picker.bounds.width < width - 60) }
+        let scroll = try #require(descendants(host).compactMap { $0 as? NSScrollView }.first)
+        let document = try #require(scroll.documentView)
+        #expect(document.bounds.width <= scroll.contentView.bounds.width + 1)
         let bitmap = try #require(host.bitmapImageRepForCachingDisplay(in: host.bounds))
         host.cacheDisplay(in: host.bounds, to: bitmap)
         try #require(bitmap.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: "/private/tmp/kliprun-terminal-settings-\(theme).png"))
