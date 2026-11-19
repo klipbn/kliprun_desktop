@@ -22,6 +22,7 @@ import { loadCardOrder, saveCardOrder, type CardOrder } from "./cardOrder";
 import { loadWorkspace, projectFor, saveWorkspace } from "./sessions/model";
 import { visibleBoard } from "./cardVisibility";
 import { HiddenCards } from "./components/HiddenCards";
+import { EMPTY_KANBAN_FILTERS, FILTER_FIELDS, filterKanban, kanbanFacets } from "./kanbanFilters";
 
 import { installWebMenuBridge } from "./webMenu";
 import "./styles/toolbar.css";
@@ -33,6 +34,8 @@ const Usage = lazy(() => import("./quota/Usage"));
 const Git = lazy(() => import("./git/Git"));
 const Workflow = lazy(() => import("./workflow/Workflow"));
 const HEADER_BUTTON = "toolbar-button flex h-8 w-8 shrink-0 items-center justify-center rounded-md border transition-colors hover:border-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60";
+const FILTER_LABELS = { project: "All projects", agent: "All agents", model: "All models" };
+const FILTER_CONTROL = "min-w-0 rounded border border-border bg-surface px-2 py-1.5 text-xs text-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent";
 
 function currentPage() {
   return window.location.pathname === "/workflow" ? "workflow" : window.location.pathname === "/sessions" ? "sessions" : window.location.pathname === "/git" ? "git" : window.location.pathname === "/stats" ? "stats" : window.location.pathname === "/office" ? "office" : window.location.pathname === "/usage" ? "usage" : "board";
@@ -77,8 +80,19 @@ export default function App() {
   const [workspace, setWorkspace] = useState(loadWorkspace);
   const [visibilityError, setVisibilityError] = useState<string | null>(null);
   const shownBoard = useMemo(() => board ? visibleBoard(board, workspace.hiddenSessions ?? []) : null, [board, workspace.hiddenSessions]);
-  const projectNames = useMemo(() => Object.fromEntries(Object.entries(workspace.assignments).map(([id, assignment]) =>
-    [id, workspace.projects.find(project => project.id === assignment.projectId)?.name ?? "No project"])), [workspace.projects, workspace.assignments]);
+  const [boardFilters, setBoardFilters] = useState(EMPTY_KANBAN_FILTERS);
+  const [boardSearch, setBoardSearch] = useState("");
+  const { options: filterOptions, projectNames, values: filterValues } = useMemo(() => kanbanFacets(shownBoard, workspace), [shownBoard, workspace]);
+  const activeFilters = useMemo(() => {
+    const next = { ...boardFilters };
+    for (const field of FILTER_FIELDS) if (!filterOptions[field].has(next[field])) next[field] = "";
+    return FILTER_FIELDS.every(field => next[field] === boardFilters[field]) ? boardFilters : next;
+  }, [boardFilters, filterOptions]);
+  useEffect(() => {
+    if (activeFilters !== boardFilters) setBoardFilters(activeFilters);
+  }, [activeFilters, boardFilters]);
+  const filtering = Boolean(boardSearch.trim()) || FILTER_FIELDS.some(field => activeFilters[field]);
+  const kanban = useMemo(() => shownBoard ? filterKanban(shownBoard, filterValues, activeFilters, boardSearch) : null, [shownBoard, filterValues, activeFilters, boardSearch]);
   const [activeTerminalId, setActiveTerminalId] = useState<string | null>(null);
   const [linkedId, setLinkedId] = useState(() => linkedSessionId(window.location.search));
   const [page, setPage] = useState(currentPage);
@@ -380,7 +394,21 @@ export default function App() {
             <div className="flex-1 min-w-0 min-h-0 flex flex-col">
               <div className="flex shrink-0 flex-wrap items-center justify-end gap-2 px-3 pt-2">
                 {visibilityError && <p role="alert" className="text-xs text-error">{visibilityError}</p>}
-                <HiddenCards cards={hiddenCards} onRestore={id => changeVisibility(id, false)} />
+                <div role="group" aria-label="Kanban filters" className="flex min-w-0 max-w-full flex-wrap items-center justify-end gap-2">
+                  <input type="search" aria-label="Search board" placeholder="Search board"
+                    className={`${FILTER_CONTROL} w-32 max-w-full placeholder:text-text-secondary`}
+                    value={boardSearch} onChange={event => setBoardSearch(event.target.value)} />
+                  {FILTER_FIELDS.map(field => <select key={field} aria-label={`Filter by ${field}`}
+                    className={`${FILTER_CONTROL} max-w-[180px]`} value={activeFilters[field]} disabled={!filterOptions[field].size}
+                    onChange={event => setBoardFilters({ ...activeFilters, [field]: event.target.value })}>
+                    <option value="">{FILTER_LABELS[field]}</option>
+                    {[...filterOptions[field]].sort(([a, labelA], [b, labelB]) => field === "project" && (a === "none" || b === "none")
+                      ? Number(a === "none") - Number(b === "none") : labelA.localeCompare(labelB)).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+                  </select>)}
+                  {filtering && <button type="button" className={`${FILTER_CONTROL} hover:bg-background hover:text-text-primary`}
+                    onClick={() => { setBoardSearch(""); setBoardFilters(EMPTY_KANBAN_FILTERS); }}>Clear filters</button>}
+                  <HiddenCards cards={hiddenCards} onRestore={id => changeVisibility(id, false)} />
+                </div>
               </div>
               <div className={`flex-1 min-h-0 min-w-0 grid gap-3 p-3 ${selectedId && !boardDetailsHidden ? "grid-cols-1 xl:grid-cols-3" : "grid-cols-1 md:grid-cols-3"}`}>
                 {(["attention", "running", "idle"] as ColumnKey[]).map((key) => (
@@ -388,8 +416,8 @@ export default function App() {
                     key={key}
                     columnKey={key}
                     order={cardOrder[key]}
-                    onOrderChange={changeCardOrder}
-                    column={shownBoard?.columns[key] ?? { title: key, count: 0, cards: [] }}
+                    onOrderChange={filtering ? undefined : changeCardOrder}
+                    column={kanban?.columns[key] ?? { title: key, count: 0, cards: [] }}
                     selectedId={selectedId}
                     activeTerminalId={activeTerminalId}
                     now={now}
