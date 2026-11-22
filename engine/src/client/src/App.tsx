@@ -298,6 +298,11 @@ export default function App() {
             <HarnessIcon source="claude" className="w-4 h-4" />
             <span className="toolbar-label" aria-hidden="true">Claude Code</span>
           </button>
+          <button type="button" onClick={() => notifyNativeAction("new-antigravity")} data-testid="new-antigravity-button"
+            aria-label="New Antigravity" title="New Antigravity" className={`${HEADER_BUTTON} border-border text-text-primary hover:bg-white/10`}>
+            <HarnessIcon source="antigravity" className="w-4 h-4" />
+            <span className="toolbar-label" aria-hidden="true">Antigravity</span>
+          </button>
           <button type="button" onClick={() => notifyNativeAction("show-terminal")} data-testid="show-terminal-button"
             aria-label="Terminal" title="Show or hide terminal (⌘J)" className={`${HEADER_BUTTON} border-border text-text-primary hover:bg-white/10`}>
             <SquareTerminal className="w-4 h-4" />

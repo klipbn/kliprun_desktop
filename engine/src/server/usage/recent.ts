@@ -1,10 +1,10 @@
 import type { RecentSessionsQuery } from "@shared/usage";
-import type { SessionSource } from "@shared/types";
+import { isSessionSource, type SessionSource } from "@shared/types";
 
 export function parseRecentSessionsQuery(url: URL): RecentSessionsQuery {
   const params = url.searchParams;
   const search = params.get("search") ?? "", source = params.get("source") ?? "", project = params.get("project") ?? "";
-  if (search.length > 200 || search.includes("\0") || (source && source !== "codex" && source !== "opencode" && source !== "opencode2" && source !== "claude")
+  if (search.length > 200 || search.includes("\0") || (source && !isSessionSource(source))
     || project.length > 4096 || project.includes("\0") || (project && !project.startsWith("/"))) throw new Error("Invalid session filters");
   function integer(key: string, fallback: number, min: number, max: number) {
     const value = params.get(key);

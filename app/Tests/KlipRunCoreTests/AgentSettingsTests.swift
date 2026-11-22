@@ -57,7 +57,14 @@ import Testing
             #expect(child.terminationStatus == 0)
             let values = String(decoding: data, as: UTF8.self).split(separator: "\0", omittingEmptySubsequences: false).dropLast().map(String.init)
             var expected = source == "codex" ? ["-c", "tui.terminal_title=[\"session-id\"]"] : []
-            if resumed { expected += source == "codex" ? ["resume", id] : source == "claude" ? ["--resume", id] : ["--session", "ses_demo"] }
+            if resumed {
+                switch source {
+                case "codex": expected += ["resume", id]
+                case "claude": expected += ["--resume", id]
+                case "antigravity": expected += ["--conversation", id]
+                default: expected += ["--session", "ses_demo"]
+                }
+            }
             // OpenCode 2 rejects --model, so a stored model must never reach its command line.
             expected += (source == "opencode2" ? [] : ["--model", "model's name"]) + ["--label", "two words", "--literal", "$(echo expanded)", "--empty", ""]
             #expect(values == expected)

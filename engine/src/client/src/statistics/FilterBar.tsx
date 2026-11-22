@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { CalendarDays, Check, ChevronDown, RotateCcw, Search } from "lucide-react";
 import type { StatsDashboardPayload, StatsFilters } from "@shared/usage";
+import { SESSION_SOURCES } from "@shared/types";
 import { calendarPeriod, dateRange, dateText, toggleValue, type Preset } from "./filters";
 import { projectName, readable, sourceName } from "./format";
 
@@ -35,7 +36,7 @@ export function FilterBar({ filters, preset, facets, onChange, onPreset, onReset
     <div className="stats-period-row"><CalendarDays size={17} className="stats-muted" /><div className="stats-presets">{PRESETS.map(({ key, label }) => <button type="button" key={key} onClick={() => choose(key)} className={preset === key ? "stats-preset stats-preset-active" : "stats-preset"} aria-pressed={preset === key}>{label}</button>)}</div><span className="stats-timezone">{filters.timezone}</span></div>
     {preset === "custom" && <div className="stats-custom-period"><label>From <input type="date" aria-label="Period start" value={fromDate} onChange={(event) => setFromDate(event.target.value)} /></label><label>To <input type="date" aria-label="Period end, inclusive" value={toDate} onChange={(event) => setToDate(event.target.value)} /></label><button type="button" className="stats-button stats-button-primary" disabled={!customRange} onClick={() => customRange && onChange({ ...filters, ...customRange })}>Apply</button>{!customRange && <span className="stats-warning">Check the date range</span>}</div>}
     <div className="stats-filters-row">
-      <FacetPicker label="Source" options={facets?.sources ?? ["opencode", "opencode2", "codex", "claude"]} selected={filters.sources} onChange={(sources) => onChange({ ...filters, sources })} display={sourceName} />
+      <FacetPicker label="Source" options={facets?.sources ?? SESSION_SOURCES} selected={filters.sources} onChange={(sources) => onChange({ ...filters, sources })} display={sourceName} />
       <FacetPicker label="Agent" options={facets?.agents ?? []} selected={filters.agents} onChange={(agents) => onChange({ ...filters, agents })} />
       <FacetPicker label="Model" options={facets?.models ?? []} selected={filters.models} onChange={(models) => onChange({ ...filters, models })} />
       <FacetPicker label="Project" options={facets?.projects ?? []} selected={filters.projects} onChange={(projects) => onChange({ ...filters, projects })} display={(value) => value === "unknown" ? "Unknown" : projectName(value)} />

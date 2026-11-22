@@ -8,6 +8,7 @@ async (page, base = 'http://127.0.0.1:18839') => {
   });
   await page.goto(base);
   await page.locator('.status-usage-toggle').waitFor();
+  await page.locator('.status-quota[data-provider="gemini"]').waitFor();
   for (const width of [1440, 980, 620, 500]) {
     await page.setViewportSize({ width, height: 900 });
     for (const expanded of [true, false]) {
@@ -18,14 +19,16 @@ async (page, base = 'http://127.0.0.1:18839') => {
       check(await toggle.evaluate(button => button.nextElementSibling?.getAttribute('data-testid') === 'version'), 'Usage toggle sits immediately before the version');
       check(await page.locator('.status-usage-heading').count() === 0, 'No redundant usage heading');
       check(await page.getByRole('button', {name:'Hide usage details',exact:true}).count() === (expanded ? 1 : 0), 'Only one collapse control');
-      check(await page.locator('.status-quota-reset').count() === (expanded ? 9 : 0), 'Wrong reset visibility');
-      check(await page.locator('.status-quota').count() === 5, 'Provider list changed');
+      check(await page.locator('.status-quota-reset').count() === (expanded ? 11 : 0), 'Wrong reset visibility');
+      check(await page.locator('.status-quota').count() === 6, 'Provider list changed');
+      const gemini = page.locator('.status-quota[data-provider="gemini"]');
+      check(await gemini.locator('[role="meter"]').count() === 2 && !(await gemini.getAttribute('title')).includes('Argon'), 'Gemini shows only shared limits');
       check(!(await page.locator('.status-quotas').innerText()).includes('Month'), 'Monthly limits hidden');
       if (expanded) {
         const codex = page.locator('.status-quota[data-provider="codex"]');
         check(await codex.locator('[data-kind="fiveHour"][data-missing="true"]').count() === 1, 'Weekly-only Codex keeps a missing slot');
         check(await codex.locator('[data-kind="fiveHour"] [role="meter"]').count() === 0, 'Missing window has no invented allowance');
-        check(await page.locator('.status-quota-ring-reset').count() === 9, 'All reported windows have reset rings');
+        check(await page.locator('.status-quota-ring-reset').count() === 11, 'All reported windows have reset rings');
       }
       for (const id of ['session-count', 'project-count', 'running-count', 'unread-count', 'version']) {
         check(await page.getByTestId(id).isVisible(), `${id} disappeared`);
@@ -34,6 +37,7 @@ async (page, base = 'http://127.0.0.1:18839') => {
       check(await page.locator('.status-quota').evaluateAll(items => items.every(x => x.scrollWidth <= x.clientWidth)), 'Provider overflows');
       await page.reload();
       await page.locator('.status-usage-toggle').waitFor();
+      await page.locator('.status-quota[data-provider="gemini"]').waitFor();
       check(await page.locator('.status-usage-toggle').getAttribute('aria-expanded') === String(expanded), 'Choice lost after reload');
     }
   }

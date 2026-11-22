@@ -218,6 +218,7 @@ struct KlipRunWebView: NSViewRepresentable {
                 case "new-opencode2": store.launch(source: "opencode2")
                 case "new-codex": store.launch(source: "codex")
                 case "new-claude": store.launch(source: "claude")
+                case "new-antigravity": store.launch(source: "antigravity")
                 case "show-terminal": store.toggleTerminal()
                 case "toggle-toolbar-labels": store.updatePreferences { $0.toolbarExpanded.toggle() }
                 case "open-iterm": store.openSelectedInITerm()

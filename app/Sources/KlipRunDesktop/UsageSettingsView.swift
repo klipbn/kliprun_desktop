@@ -3,7 +3,7 @@ import KlipRunCore
 
 struct UsageSettingsView: View {
     @ObservedObject var store: DesktopStore
-    private let labels = ["openai": "OpenAI · OpenCode", "codex": "OpenAI · Codex", "claude": "Claude Code", "zai": "Z.ai", "kimi": "Kimi"]
+    private let labels = ["openai": "OpenAI · OpenCode", "codex": "OpenAI · Codex", "claude": "Claude Code", "zai": "Z.ai", "kimi": "Kimi", "gemini": "Gemini · Antigravity"]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {

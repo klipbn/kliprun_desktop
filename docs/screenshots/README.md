@@ -11,7 +11,7 @@ fictional model IDs, checks keyboard selection, custom IDs, agent switching, pre
 publication settings and menus at 1440×900, 900×600, 500×500 and 900×320 in dark and light
 themes. Review images stay in `/private/tmp`; the test starts no agents and publishes nothing.
 
-All twenty-six current screenshots were captured from **KlipRun Desktop 0.0.41** on **2026-11-19**, using Graphite. The original palette is named Midnight. Session IDs, titles, project paths, models, priority markers, Git metadata, quotas, and usage totals come only from [`mock-api.json`](mock-api.json). The preview fixes the clock to the fixture’s `board.generated_at` (2026-10-14), supplies a stub desktop bridge, and disables Office motion. No live engine, user session store, credentials, quota API, or agent process is used.
+All twenty-six current screenshots were captured from **KlipRun Desktop 0.0.42** on **2026-11-22**, using Graphite. The original palette is named Midnight. Session IDs, titles, project paths, models, priority markers, Git metadata, quotas, and usage totals come only from [`mock-api.json`](mock-api.json). The preview fixes the clock to the fixture’s `board.generated_at` (2026-10-14), supplies a stub desktop bridge, and disables Office motion. No live engine, user session store, credentials, quota API, or agent process is used.
 
 | File | Size | Example shown |
 | --- | --- | --- |
@@ -208,3 +208,5 @@ The 0.0.39 release recaptures all 21 gallery images using only `mock-api.json`, 
 The 0.0.40 release refreshes all 21 existing images and adds five Office scenes, using only `mock-api.json` with zero external requests. Kanban now shows the same fictional project assignments as Sessions. The hide/restore, project rename, saved Office selection, narrow layouts, crowded floors and animated departures are checked separately with the fixture callbacks; review images stay in `/private/tmp`.
 
 The 0.0.41 release refreshes all 26 screenshots using only `mock-api.json`, with zero external requests. Kanban shows the search field and project, agent, and model filters. Sessions shows the project rename controls in the sidebar. Browser checks cover project reordering, filtering and search, and narrow layouts.
+
+The 0.0.42 release refreshes all 26 screenshots from the same fixture with zero external requests. The toolbar includes Antigravity, and Usage shows Gemini's shared 5-hour and weekly limits. Browser checks cover the Antigravity launch action, provider selection, and regular and narrow layouts.

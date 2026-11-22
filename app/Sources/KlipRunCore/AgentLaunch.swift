@@ -7,10 +7,10 @@ public struct AgentLaunch {
     public static func make(source: String, home: String, inherited: [String: String], sessionID: String? = nil,
                             settings: AgentSettings = AgentSettings(),
                             isExecutable: (String) -> Bool = { FileManager.default.isExecutableFile(atPath: $0) }) -> Self? {
-        guard source == "opencode" || source == "opencode2" || source == "codex" || source == "claude" || source == "terminal" else { return nil }
+        guard AgentSettings.sources.contains(source) || source == "terminal" else { return nil }
         if source != "terminal", settings.validationMessage != nil { return nil }
         let configured = settings.cliPath.trimmingCharacters(in: .whitespacesAndNewlines)
-        var command = source == "codex" && isExecutable("\(home)/.local/bin/codex-vk") ? "codex-vk" : source
+        var command = source == "codex" && isExecutable("\(home)/.local/bin/codex-vk") ? "codex-vk" : AgentSettings.command(for: source)
         if !configured.isEmpty { command = configured.hasPrefix("~/") ? home + "/" + configured.dropFirst(2) : configured }
         var resume = ""
         if let sessionID {
@@ -27,15 +27,40 @@ public struct AgentLaunch {
             case "claude":
                 guard sessionID.hasPrefix("claude:"), UUID(uuidString: String(sessionID.dropFirst(7))) != nil else { return nil }
                 resume = " --resume \(sessionID.dropFirst(7))"
+            case "antigravity":
+                let prefix = "antigravity:"
+                let id = String(sessionID.dropFirst(prefix.count))
+                guard sessionID.hasPrefix(prefix), UUID(uuidString: id) != nil else { return nil }
+                resume = " --conversation \(id)"
             default: return nil
             }
         }
         let environment = Self.environment(source: source, home: home, inherited: inherited)
         let title = source == "codex" ? " -c 'tui.terminal_title=[\"session-id\"]'" : ""
         let model = AgentSettings.supportsModel(source: source) ? settings.model.trimmingCharacters(in: .whitespacesAndNewlines) : ""
-        let options = (model.isEmpty ? [] : ["--model", model]) + (settings.parsedArguments ?? [])
+        let arguments = settings.parsedArguments ?? []
+        let options = (model.isEmpty ? [] : ["--model", model])
+            + (source == "antigravity" && sessionID != nil ? antigravityResumeArguments(arguments) : arguments)
         let extra = options.isEmpty ? "" : " " + options.map(shellQuote).joined(separator: " ")
         return Self(arguments: source == "terminal" ? ["-l", "-i"] : ["-lic", "exec \(shellQuote(command))\(title)\(resume)\(extra)"], environment: environment)
+    }
+
+    private static func antigravityResumeArguments(_ arguments: [String]) -> [String] {
+        // The Sessions selection wins over session-selection flags configured for new tabs.
+        let valueFlags: Set<String> = ["--add-dir", "--agent", "--effort", "--input-format", "--json-schema", "--log-file",
+                                       "--mode", "--model", "--output-format", "--print-timeout", "--project", "--settings",
+                                       "-p", "--print", "--prompt", "-i", "--prompt-interactive"]
+        var result: [String] = []
+        var args = arguments[...]
+        while let option = args.popFirst() {
+            let flag = String(option.prefix { $0 != "=" })
+            if flag == "-c" || flag == "--continue" { continue }
+            let value = option == flag && (flag == "--conversation" || valueFlags.contains(flag)) ? args.popFirst() : nil
+            if flag == "--conversation" { continue }
+            result.append(option)
+            if let value { result.append(value) }
+        }
+        return result
     }
 
     /// The CLI reads the task file itself, keeping long workflow histories out of exec's argument limit.

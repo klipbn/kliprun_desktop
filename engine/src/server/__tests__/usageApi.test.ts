@@ -12,7 +12,7 @@ const resources: Array<{ service: StatsService; home: string }> = [];
 afterEach(async () => { for (const { service, home } of resources.splice(0)) { await service.close(); rmSync(home, { recursive: true, force: true }); } });
 function fixture() {
   const home = mkdtempSync(join(tmpdir(), "kliprun-usage-api-"));
-  const service = new StatsService({ path: join(home, "usage.sqlite3"), historyPath: join(home, "missing-history"), opencodePath: join(home, "missing-opencode"), codexHome: home, claudeHome: join(home, "missing-claude") });
+  const service = new StatsService({ path: join(home, "usage.sqlite3"), historyPath: join(home, "missing-history"), opencodePath: join(home, "missing-opencode"), codexHome: home, claudeHome: join(home, "missing-claude"), antigravityHome: home });
   resources.push({ service, home });
   const app = new Hono(); registerStatsRoutes(app, service);
   return { service, app };
@@ -90,7 +90,7 @@ test("session catalog recovers after a temporary statistics startup lock", async
   store.close();
   const lock = new Database(path);
   lock.exec("BEGIN IMMEDIATE");
-  const service = new StatsService({ path, historyPath: join(home, "missing-history"), opencodePath: join(home, "missing-opencode"), codexHome: home, claudeHome: join(home, "missing-claude") });
+  const service = new StatsService({ path, historyPath: join(home, "missing-history"), opencodePath: join(home, "missing-opencode"), codexHome: home, claudeHome: join(home, "missing-claude"), antigravityHome: home });
   resources.push({ service, home });
   const app = new Hono(); registerStatsRoutes(app, service);
   try {

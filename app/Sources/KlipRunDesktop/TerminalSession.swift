@@ -34,10 +34,10 @@ final class TerminalSession: NSObject, ObservableObject, Identifiable, LocalProc
     init(id: Int, source: String, directory: String, resumeSessionID: String? = nil, launch: AgentLaunch, name: String? = nil, preferences: AppPreferences = AppPreferences(), onExit: @escaping (Int) -> Void = { _ in }) {
         self.id = id; self.source = source; self.directory = directory
         self.resumeSessionID = resumeSessionID
-        self.explicitSessionID = resumeSessionID
-        self.sessionID = resumeSessionID
+        self.explicitSessionID = source == "antigravity" ? nil : resumeSessionID
+        self.sessionID = self.explicitSessionID
         self.onExit = onExit
-        let initialTitle = "\(source == "codex" ? "Codex" : source == "opencode" ? "OpenCode" : source == "opencode2" ? "OpenCode 2" : source == "claude" ? "Claude Code" : "Terminal") · \((directory as NSString).lastPathComponent)"
+        let initialTitle = "\(AgentSettings.name(for: source)) · \((directory as NSString).lastPathComponent)"
         title = initialTitle
         titleState = TerminalTitle(automatic: initialTitle)
         super.init()

@@ -1,7 +1,7 @@
 import Foundation
 
 public struct AppPreferences: Equatable {
-    public static let usageProviders = ["openai", "codex", "claude", "zai", "kimi"]
+    public static let usageProviders = ["openai", "codex", "claude", "zai", "kimi", "gemini"]
     public var wheelSensitivity: Double
     public var smoothSensitivity: Double
     public var terminalFontSize: Double
@@ -30,8 +30,13 @@ public struct AppPreferences: Equatable {
         klopikSkin = defaults.string(forKey: "appearance.klopikSkin") ?? "default"
         reduceMotion = defaults.bool(forKey: "appearance.reduceMotion")
         toolbarExpanded = defaults.bool(forKey: "appearance.toolbarExpanded")
-        usageProviderOrder = defaults.stringArray(forKey: "usage.providerOrder") ?? Self.usageProviders
+        let savedOrder = defaults.stringArray(forKey: "usage.providerOrder")
+        usageProviderOrder = savedOrder ?? Self.usageProviders
         usageEnabledProviders = defaults.stringArray(forKey: "usage.enabledProviders") ?? Self.usageProviders
+        if savedOrder?.contains("gemini") != true,
+           Set(usageEnabledProviders) == Set(Self.usageProviders.filter { $0 != "gemini" }) {
+            usageEnabledProviders.append("gemini")
+        }
         self = validated()
     }
 

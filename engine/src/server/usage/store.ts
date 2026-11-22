@@ -10,6 +10,7 @@ function sessionSource(sessionId: string): UsageSession["source"] {
   if (sessionId.startsWith("opencode2:")) return "opencode2";
   if (sessionId.startsWith("codex:")) return "codex";
   if (sessionId.startsWith("claude:")) return "claude";
+  if (sessionId.startsWith("antigravity:")) return "antigravity";
   return "opencode";
 }
 

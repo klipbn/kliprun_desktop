@@ -1,13 +1,14 @@
 import type { UsageEvent, UsageImportStatus, UsageSession } from "@shared/usage";
 import { Database } from "bun:sqlite";
 import { createHash, type Hash } from "node:crypto";
-import { closeSync, openSync, readSync, readdirSync, statSync } from "node:fs";
+import { closeSync, existsSync, openSync, readSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { scrub } from "../security";
 import { TUI_ORIGIN_SQL } from "../codex/storage";
 import { nonnegative, normalizeCodexTokens, normalizeOpenCodeTokens, record } from "./normalize";
 import { claudeHome, claudeJournals, readClaudeJournal } from "../claude/journal";
 import type { SessionSource } from "@shared/types";
+import { antigravitySummaries, antigravitySummaryPath } from "../antigravity/storage";
 
 const PAGE = 250;
 const BLOCK = 4 * 1024 * 1024;
@@ -50,6 +51,7 @@ export interface UsageImporterOptions {
   opencodePath: string;
   codexHome: string;
   claudeHome?: string;
+  antigravityHome?: string;
   onProgress?: (status: UsageImportStatus[]) => void;
 }
 
@@ -118,12 +120,19 @@ export class UsageImporter {
     this.options.onProgress?.(this.status);
   }
   private async run(): Promise<UsageImportStatus[]> {
-    for (const source of ["opencode", "codex", "claude"] as const) {
+    const antigravityHome = this.options.antigravityHome;
+    if (antigravityHome && existsSync(antigravitySummaryPath(antigravityHome)) && !this.states.some(state => state.source === "antigravity")) {
+      this.states.push({ source: "antigravity", state: "loading", indexed: 0, total: 0, updated_at: null, skipped: 0, message: null });
+    }
+    for (const { source } of this.status) {
       if (this.stopping) return this.status;
       this.update(source, { state: "loading", indexed: 0, total: 0, skipped: 0, message: null });
       try {
         this.checkStopped();
-        if (source === "opencode") await this.importOpenCode(); else if (source === "codex") await this.importCodex(); else await this.importClaude();
+        if (source === "opencode") await this.importOpenCode();
+        else if (source === "codex") await this.importCodex();
+        else if (source === "claude") await this.importClaude();
+        else if (source === "antigravity" && antigravityHome) await this.importAntigravity(antigravityHome);
         this.checkStopped();
         this.update(source, { state: "ready", updated_at: Date.now() });
       } catch (error) {
@@ -132,6 +141,18 @@ export class UsageImporter {
       }
     }
     return this.status;
+  }
+
+  private async importAntigravity(home: string): Promise<void> {
+    if (!existsSync(antigravitySummaryPath(home))) throw new Error("Antigravity conversation index unavailable");
+    const summaries = [...antigravitySummaries(home).values()].filter(row => row.steps > 0 && row.session.directory);
+    let indexed = 0;
+    for (const { session } of summaries) {
+      this.checkStopped();
+      this.sink.upsertSession(session);
+      if (++indexed % PAGE === 0) await pause();
+    }
+    this.update("antigravity", { indexed, total: indexed, message: indexed ? "Session history and observed time only" : null });
   }
 
   private async importClaude(): Promise<void> {

@@ -3533,6 +3533,18 @@
       "updated_at": 1791979200000,
       "message": null
     },
+    "gemini": {
+      "provider": "gemini",
+      "status": "ready",
+      "plan": null,
+      "limits": [
+        { "group": "Gemini Models", "kind": "fiveHour", "label": "5-hour", "remaining_percent": 81, "reset_at": 1791985860000, "used": null, "total": null },
+        { "group": "Gemini Models", "kind": "weekly", "label": "Weekly", "remaining_percent": 54, "reset_at": 1792411200000, "used": null, "total": null },
+        { "group": "Gemini 4 Argon", "kind": "weekly", "label": "Weekly", "remaining_percent": 26, "reset_at": 1792303200000, "used": null, "total": null }
+      ],
+      "updated_at": 1791979200000,
+      "message": null
+    },
     "kimi": {
       "provider": "kimi",
       "status": "ready",

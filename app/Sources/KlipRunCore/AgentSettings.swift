@@ -1,7 +1,19 @@
 import Foundation
 
 public struct AgentSettings: Equatable {
-    public static let sources = ["opencode", "opencode2", "codex", "claude"]
+    public static let sources = ["opencode", "opencode2", "codex", "claude", "antigravity"]
+    public static func name(for source: String) -> String {
+        switch source {
+        case "opencode": "OpenCode"
+        case "opencode2": "OpenCode 2"
+        case "codex": "Codex"
+        case "claude": "Claude Code"
+        case "antigravity": "Antigravity"
+        default: "Terminal"
+        }
+    }
+
+    public static func command(for source: String) -> String { source == "antigravity" ? "agy" : source }
     /// The OpenCode 2 TUI rejects `--model` ("Unrecognized flag"), so it has no Model setting.
     public static func supportsModel(source: String) -> Bool { source != "opencode2" }
     public var model: String

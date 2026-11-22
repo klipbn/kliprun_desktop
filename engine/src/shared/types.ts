@@ -1,6 +1,10 @@
 export type ColumnKey = "attention" | "running" | "idle";
-export type SessionSource = "opencode" | "opencode2" | "codex" | "claude";
-export const SESSION_SOURCE_NAMES: Record<SessionSource, string> = { opencode: "OpenCode", opencode2: "OpenCode 2", codex: "Codex CLI", claude: "Claude Code" };
+export const SESSION_SOURCE_NAMES = { opencode: "OpenCode", opencode2: "OpenCode 2", codex: "Codex CLI", claude: "Claude Code", antigravity: "Antigravity" };
+export type SessionSource = keyof typeof SESSION_SOURCE_NAMES;
+export const SESSION_SOURCES = Object.keys(SESSION_SOURCE_NAMES) as SessionSource[];
+export function isSessionSource(value: string): value is SessionSource {
+  return Object.hasOwn(SESSION_SOURCE_NAMES, value);
+}
 
 export const COLUMNS: readonly ColumnKey[] = ["attention", "running", "idle"] as const;
 

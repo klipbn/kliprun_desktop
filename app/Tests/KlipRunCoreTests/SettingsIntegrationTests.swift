@@ -34,9 +34,10 @@ import SwiftUI
     func descendants(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(descendants) }
     func editableFields() -> [NSTextField] { descendants(host).compactMap { $0 as? NSTextField }.filter(\.isEditable) }
     // Three fields per agent, except OpenCode 2, whose TUI has no model flag.
-    for _ in 0..<50 where editableFields().count != 11 { try await Task.sleep(for: .milliseconds(20)) }
+    for _ in 0..<50 where editableFields().count != 14 { try await Task.sleep(for: .milliseconds(20)) }
     let fields = editableFields()
-    #expect(fields.count == 11)
+    #expect(fields.count == 14)
+    #expect(fields.contains { $0.placeholderString == "Automatic: agy" })
     #expect(fields.filter { $0.placeholderString == "provider/model" }.count == 1)
     let model = try #require(fields.first { $0.placeholderString == "provider/model" })
     model.stringValue = "openai/test-model"

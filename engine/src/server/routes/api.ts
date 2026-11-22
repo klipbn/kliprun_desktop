@@ -1,6 +1,7 @@
 import type { Hono } from "hono";
 import type { BoardService } from "../boardService";
 import type { CodexTerminalRunState } from "../codex/adapter";
+import { isSessionId } from "@shared/sessionLink";
 
 export function registerBoardRoute(app: Hono, service: BoardService) {
   app.get("/api/board", (c) => {
@@ -18,12 +19,9 @@ export function registerBoardRoute(app: Hono, service: BoardService) {
 export function registerSessionRoute(app: Hono, service: BoardService) {
   app.get("/api/session/:id", async c => {
     const id = c.req.param("id");
+    if (!isSessionId(id)) return c.json({ error: "invalid session id" }, 400);
     if (id.startsWith("opencode2:")) {
-      if (!/^opencode2:ses_[a-zA-Z0-9_-]+$/.test(id)) return c.json({ error: "invalid session id" }, 400);
       return c.json(await service.getOpenCode2SessionDetail(id));
-    }
-    if (!/^ses_[a-zA-Z0-9_-]+$/.test(id) && !/^(?:codex|claude):[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)) {
-      return c.json({ error: "invalid session id" }, 400);
     }
     return c.json(service.getSessionDetail(id));
   });
@@ -36,6 +34,7 @@ export function registerHealthRoute(app: Hono, service: BoardService) {
       tui_directories: service.tuiCount(),
       codex_diagnostics: service.codexDiagnostics(),
       claude_diagnostics: service.claudeDiagnostics(),
+      antigravity_diagnostics: service.antigravityDiagnostics(),
       opencode2_diagnostics: service.openCode2Diagnostics(),
       uptime_s: Math.floor((Date.now() - service.startedAt) / 1000),
     });

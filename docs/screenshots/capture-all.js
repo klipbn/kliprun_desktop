@@ -10,7 +10,7 @@ async (page, directory = "docs/screenshots", base = "http://127.0.0.1:18796") =>
     await page.goto(`${base}${path}`);
     if (!path.startsWith("/__demo/")) {
       await page.locator('[data-testid="version"]').waitFor();
-      if ((await page.locator('[data-testid="version"]').innerText()) !== "v0.0.41") throw new Error("Build the 0.0.41 client before capturing.");
+      if ((await page.locator('[data-testid="version"]').innerText()) !== "v0.0.42") throw new Error("Build the 0.0.42 client before capturing.");
     }
   }
   async function save(name) {
@@ -61,10 +61,10 @@ async (page, directory = "docs/screenshots", base = "http://127.0.0.1:18796") =>
     await visit("/usage", 1600, 1600);
     await page.getByTestId("usage-total-tokens").waitFor();
     await page.locator(".usage-heat-cell[data-value]").first().waitFor();
-    await page.locator('.usage-provider-grid .status-quota[data-provider="kimi"] .status-quota-percent').first().waitFor();
+    await page.locator('.usage-provider-grid .status-quota[data-provider="gemini"] .status-quota-percent').first().waitFor();
     await page.locator('.usage-provider-grid[data-pending="false"]').waitFor();
     const providers = await page.locator(".usage-provider-grid .status-quota-name").allTextContents();
-    if (providers.join("|") !== "OpenAI OC|Codex|Claude|Z.ai|Kimi") throw new Error(`Unexpected providers: ${providers}`);
+    if (providers.join("|") !== "OpenAI OC|Codex|Claude|Z.ai|Kimi|Gemini") throw new Error(`Unexpected providers: ${providers}`);
     await save("usage");
     await visit("/", 1600, 1000);
     await page.locator('[data-testid="card-ses_demo_search"]').waitFor();

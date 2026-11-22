@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import type { StatsDashboardPayload, StatsFilters } from "@shared/usage";
+import { isSessionSource } from "@shared/types";
 import { browserTimezone, serializeFilters } from "../statistics/filters";
 import { useStatsRequest } from "../statistics/useStatsRequest";
 import { annualUsageFilters, usageFilters, type UsagePeriod } from "./overview";
@@ -12,7 +13,7 @@ function initial(now: number): Selection {
   const custom = raw === "custom" && q.has("from") && q.has("to") && Number.isSafeInteger(from) && Number.isSafeInteger(to) && from >= 0 && to > from && to <= now + 366 * 86400_000 ? { from, to } : null;
   const period: UsagePeriod = raw === "custom" && custom ? "custom" : raw === "today" || raw === "30" || raw === "all" ? raw : "7";
   const source = q.get("source") ?? "";
-  return { period, source: ["opencode", "opencode2", "codex", "claude"].includes(source) ? source : "", model: q.get("model") ?? "", project: q.get("project") ?? "", custom, drilldown: null };
+  return { period, source: isSessionSource(source) ? source : "", model: q.get("model") ?? "", project: q.get("project") ?? "", custom, drilldown: null };
 }
 function parameters(filters: StatsFilters) { const query = serializeFilters(filters); query.set("period", filters.period ?? "custom"); return query.toString(); }
 export function useUsageHistory(now: number, refresh: number) {
