@@ -2,7 +2,7 @@ import { Database } from "bun:sqlite";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { CONVERSATION_UUID } from "@shared/sessionLink";
 import type { DetailMessage } from "@shared/types";
 import type { UsageSession } from "@shared/usage";
@@ -35,14 +35,29 @@ export interface AntigravitySummary {
   killed: boolean;
 }
 
+function isCantOpen(error: unknown): boolean {
+  return typeof error === "object" && error !== null && "code" in error && (error as { code?: unknown }).code === "SQLITE_CANTOPEN";
+}
+
+function runSummaryRead<T>(target: string, read: (db: Database) => T): T {
+  const db = new Database(target, { readonly: true });
+  try {
+    db.exec("PRAGMA busy_timeout = 500");
+    return read(db);
+  } finally { db.close(); }
+}
+
 function withSummaryDatabase<T>(home: string, read: (db: Database) => T): T | null {
   const path = antigravitySummaryPath(home);
   if (!existsSync(path)) return null;
-  const db = new Database(path, { readonly: true });
   try {
-    db.exec("PRAGMA busy_timeout = 100");
-    return read(db);
-  } finally { db.close(); }
+    return runSummaryRead(path, read);
+  } catch (error) {
+    // A cleanly closed WAL database has no -wal/-shm sidecars; SQLite rejects readonly opens
+    // without -shm unless opened with immutable=1 (safe only when no -wal sidecar exists).
+    if (!isCantOpen(error) || existsSync(`${path}-wal`)) throw error;
+    return runSummaryRead(`${pathToFileURL(path).href}?immutable=1`, read);
+  }
 }
 
 function workspace(value: string): string {

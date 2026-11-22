@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
-import { mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Hono } from "hono";
@@ -111,4 +111,32 @@ test("Antigravity history is searchable and deep links preserve the source", asy
     expect(store.dataset().events).toEqual([]);
     expect(linkedSessionId(`?session=${namespaced}`)).toBe(namespaced);
   } finally { db.close(); store.close(); }
+});
+
+test("Antigravity keeps sessions when WAL sidecars are absent after a clean close or on transient index errors", () => {
+  const { home, db, adapter } = fixture();
+  const dbPath = join(home, "conversation_summaries.db");
+  db.exec("PRAGMA wal_checkpoint(TRUNCATE)");
+  db.close();
+  if (existsSync(`${dbPath}-wal`)) unlinkSync(`${dbPath}-wal`);
+  if (existsSync(`${dbPath}-shm`)) unlinkSync(`${dbPath}-shm`);
+  expect(existsSync(`${dbPath}-wal`)).toBe(false);
+  expect(existsSync(`${dbPath}-shm`)).toBe(false);
+
+  adapter.setProcesses([{ pid: "42", cwd: directory, sessionId: id }]);
+  expect(adapter.cards()).toMatchObject([{ session_id: namespaced, title: "Проверить поиск", column: "running", stage: "Working" }]);
+  expect(adapter.diagnostics).toEqual([]);
+  expect(adapter.terminalLinks()).toEqual([{ session_id: namespaced, pid: 42 }]);
+  expect(adapter.detail(namespaced)).toMatchObject({ exists: true, title: "Проверить поиск" });
+
+  // Simulate a transient unreadable index while the process is still alive: keep the last confirmed card.
+  writeFileSync(dbPath, "not a sqlite file");
+  expect(adapter.cards()).toMatchObject([{ session_id: namespaced, title: "Проверить поиск", column: "running", stage: "Working" }]);
+  expect(adapter.diagnostics).toEqual(["Antigravity conversation index unavailable"]);
+  expect(adapter.terminalLinks()).toEqual([{ session_id: namespaced, pid: 42 }]);
+
+  // Once the process exits, the cached summary is cleared and no card remains.
+  adapter.setProcesses([]);
+  expect(adapter.cards()).toEqual([]);
+  expect(adapter.terminalLinks()).toEqual([]);
 });

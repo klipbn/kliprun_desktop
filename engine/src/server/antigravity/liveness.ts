@@ -52,6 +52,6 @@ export async function scanAntigravityCli(home: string): Promise<AntigravityProce
   if (!existsSync(home)) return [];
   const pids = parseAntigravityProcesses(await scanProcessCommand(["ps", "-axww", "-o", "pid=,tty=,command="])).slice(0, 100);
   if (!pids.length) return [];
-  const output = await scanProcessCommand(["lsof", "-a", "-p", pids.join(","), "-F0pnf"]);
+  const output = await scanProcessCommand(["lsof", "-n", "-P", "-a", "-p", pids.join(","), "-F0pnf"]);
   return parseAntigravityFiles(output, pids, home);
 }
