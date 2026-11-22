@@ -4,6 +4,13 @@ Notable changes to KlipRun Desktop are recorded here. Versions use [Semantic Ver
 
 ## [Unreleased]
 
+## [0.0.42] - 2026-11-22
+
+### Added
+
+- Add Antigravity CLI (`agy`) to the toolbar and agent settings, with live Kanban and Office cards, searchable Sessions history, indexed conversation messages, and resume in the original project.
+- Show Gemini's shared 5-hour and weekly subscription limits and reset times in Usage and the status bar.
+
 ## [0.0.41] - 2026-11-19
 
 ### Added

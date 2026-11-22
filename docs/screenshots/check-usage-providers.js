@@ -22,10 +22,18 @@ async (page, base='http://127.0.0.1:18799') => {
   assert(requests.length===beforeReorder,'Reordering caused unnecessary quota checks');
   const names=await page.locator('.usage-provider-grid .status-quota-name').allTextContents();assert(names[0].startsWith('Codex')&&names[1].startsWith('Claude'),'Status strip order differs from Usage');
   await choose(['claude']);await page.waitForFunction(()=>document.querySelectorAll('.usage-provider-grid .status-quota').length===1);
-  const beforeRefresh=requests.length;await page.getByRole('button',{name:'Refresh usage',exact:true}).click();
+  const beforeRefresh=requests.length;
+  await Promise.all([
+    page.waitForResponse(response=>response.url()===`${base}/api/quota/claude?refresh=1`),
+    page.getByRole('button',{name:'Refresh usage',exact:true}).click(),
+  ]);
   await page.waitForFunction(()=>!document.querySelector('.usage-heading-actions button[aria-label="Refresh usage"]')?.disabled);
   assert(requests.slice(beforeRefresh).every(id=>id==='claude'),'Refresh checked a disabled provider');
-  const beforePoll=requests.length;await page.clock.fastForward(61000);
+  const beforePoll=requests.length;
+  await Promise.all([
+    page.waitForRequest(request=>request.url()===`${base}/api/quota/claude`),
+    page.clock.fastForward(61000),
+  ]);
   await page.waitForFunction(()=>!document.querySelector('.usage-heading-actions button[aria-label="Refresh usage"]')?.disabled);
   assert(requests.length>beforePoll&&requests.slice(beforePoll).every(id=>id==='claude'),'Automatic polling did not respect selection');
   const total=await page.getByTestId('usage-total-tokens').textContent();

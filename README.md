@@ -1,6 +1,6 @@
 # KlipRun Desktop
 
-A macOS app for running and watching AI coding agents — **OpenCode**, **OpenCode 2**, **Codex**, and **Claude Code** — in one window.
+A macOS app for running and watching AI coding agents — **OpenCode**, **OpenCode 2**, **Codex**, **Claude Code**, and **Antigravity** — in one window.
 
 - **Kanban** — every agent session as a card: running, needs attention, idle.
 - **Embedded terminals** — start agents in tabs; click a card to jump to its terminal.
@@ -47,11 +47,15 @@ Notifications show a shrinking bar until automatic dismissal. Dragging pauses di
 
 Requires an **Apple Silicon Mac with macOS 13 or later**.
 
-1. Download `KlipRun-0.0.41-macos-arm64.zip` from the [latest release](https://github.com/klipbn/kliprun_desktop/releases/latest).
+1. Download `KlipRun-0.0.42-macos-arm64.zip` from the [latest release](https://github.com/klipbn/kliprun_desktop/releases/latest).
 2. Unzip it and move `KlipRun.app` to **Applications**.
 3. Open the app. If macOS blocks it, go to **System Settings → Privacy & Security → Open Anyway** (the build is signed locally, not notarized).
 
-Install and sign in to the agents you use separately: [OpenCode](https://opencode.ai/), [OpenCode 2](https://opencode.ai/v2/docs/), [Codex CLI](https://github.com/openai/codex), [Claude Code](https://code.claude.com/docs/en/overview). Git features need the macOS command line tools (`xcode-select --install`).
+Install and sign in to the agents you use separately. Git features need the macOS command line tools (`xcode-select --install`). [OpenCode](https://opencode.ai/) · [OpenCode 2](https://opencode.ai/v2/docs/) · [Codex CLI](https://github.com/openai/codex) · [Claude Code](https://code.claude.com/docs/en/overview) · [Antigravity](https://antigravity.google/)
+
+Choose **New Antigravity** to open the `agy` CLI in a project. Set a model, CLI path, or launch arguments in **Settings → Agents → Antigravity**. Antigravity handles Google sign-in and project trust inside the terminal. KlipRun reads the local conversation index to show live cards, searchable history, and indexed messages, and resumes a selected conversation in its original project. Statistics coverage for Antigravity includes session history and observed running time.
+
+The **Gemini** card in **Usage** and the status bar show the shared 5-hour and weekly plan limits and reset times reported by `agy /usage`. Sign in to Google in Antigravity CLI 1.1.11 or later and enable or reorder the card in **Settings → Usage**.
 
 To update, use **Check for Updates** in the app, or quit KlipRun and replace `KlipRun.app` with the new version. Checking also shows the latest stable release's notes when you're already up to date.
 
