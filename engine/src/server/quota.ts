@@ -5,11 +5,14 @@ import { QUOTA_PROVIDERS, type ProviderQuota, type QuotaProvider, type QuotaWind
 import { codexHome } from "./codex/storage";
 import { getDbPath } from "./storage/db";
 import { claudeCredentialLocation, readClaudeKeychain } from "./claude/auth";
+import { antigravityQuota, findAntigravityCli } from "./antigravity/quota";
 
 type ObjectValue = Record<string, unknown>;
 type Credential = { token: string; account: string | null; expires: number | null; plan?: string | null };
+type QuotaInput = Credential | { cli: string };
 type Fetcher = (input: string, init: RequestInit) => Promise<Response>;
-type Options = { opencodeAuth?: string; codexAuth?: string; claudeAuth?: string; claudeKeychain?: () => Promise<string | null>; fetch?: Fetcher; now?: () => number };
+type Options = { opencodeAuth?: string; codexAuth?: string; claudeAuth?: string; claudeKeychain?: () => Promise<string | null>;
+  antigravityCli?: string | null; fetch?: Fetcher; now?: () => number };
 const OPENAI_URL = "https://chatgpt.com/backend-api/wham/usage";
 const ZAI_URL = "https://api.z.ai/api/monitor/usage";
 const KIMI_URL = "https://api.kimi.com/coding/v1/usages";
@@ -147,7 +150,7 @@ function parseClaude(data: ObjectValue, now: number): QuotaWindow[] {
 }
 
 class QuotaError extends Error {
-  constructor(readonly status: "sign_in_required" | "unavailable", message: string, readonly retryAfterMs?: number) { super(message); }
+  constructor(readonly status: "not_configured" | "sign_in_required" | "unavailable", message: string, readonly retryAfterMs?: number) { super(message); }
 }
 
 function retryAfter(value: string | null, now: number): number {
@@ -162,6 +165,7 @@ export class QuotaService {
   private readonly codexAuth: string;
   private readonly claudeAuth: string;
   private readonly claudeKeychain: () => Promise<string | null>;
+  private readonly antigravityCli?: string | null;
   private readonly fetcher: Fetcher;
   private readonly now: () => number;
   private readonly cache = new Map<QuotaProvider, { identity: string; value: ProviderQuota; rateLimits: number }>();
@@ -173,6 +177,7 @@ export class QuotaService {
     this.codexAuth = options.codexAuth ?? join(codexHome(), "auth.json");
     this.claudeAuth = options.claudeAuth ?? claudeCredentialLocation().path;
     this.claudeKeychain = options.claudeKeychain ?? (options.claudeAuth ? async () => null : readClaudeKeychain);
+    this.antigravityCli = options.antigravityCli;
     this.fetcher = options.fetch ?? fetch;
     this.now = options.now ?? Date.now;
   }
@@ -180,33 +185,38 @@ export class QuotaService {
   async get(provider: QuotaProvider, refresh = false): Promise<ProviderQuota> {
     const empty: ProviderQuota = { provider, status: "not_configured", plan: null, limits: [], updated_at: null, message: null };
     const source = provider === "claude" ? "Claude Code" : provider === "codex" ? "Codex" : "OpenCode";
-    let auth: ObjectValue;
-    try {
-      const keychain = provider === "claude" ? await this.claudeKeychain() : null;
-      auth = object(JSON.parse(keychain ?? await readFile(provider === "claude" ? this.claudeAuth : provider === "codex" ? this.codexAuth : this.opencodeAuth, "utf8")));
+    let credential: QuotaInput | null;
+    if (provider === "gemini") {
+      const cli = this.antigravityCli === undefined ? findAntigravityCli() : this.antigravityCli;
+      credential = cli ? { cli } : null;
+    } else {
+      try {
+        const keychain = provider === "claude" ? await this.claudeKeychain() : null;
+        const auth = object(JSON.parse(keychain ?? await readFile(provider === "claude" ? this.claudeAuth : provider === "codex" ? this.codexAuth : this.opencodeAuth, "utf8")));
+        credential = credentials(auth, provider);
+      } catch (error) {
+        this.cache.delete(provider);
+        this.identities.delete(provider);
+        return { ...empty, status: (error as NodeJS.ErrnoException).code === "ENOENT" ? "not_configured" : "unavailable",
+          message: `Unable to read ${source} sign-in. Sign in with ${source} to connect this provider.` };
+      }
     }
-    catch (error) {
-      this.cache.delete(provider);
-      this.identities.delete(provider);
-      return { ...empty, status: (error as NodeJS.ErrnoException).code === "ENOENT" ? "not_configured" : "unavailable",
-        message: `Unable to read ${source} sign-in. Sign in with ${source} to connect this provider.` };
-    }
-    const credential = credentials(auth, provider);
     if (!credential) {
       this.cache.delete(provider);
       this.identities.delete(provider);
-      return { ...empty, message: provider === "claude" ? "Sign in with a Claude subscription in Claude Code. API keys do not expose subscription limits." : provider === "codex" || provider === "openai"
+      return { ...empty, message: provider === "gemini" ? "Install and sign in to Antigravity CLI to see Gemini limits."
+        : provider === "claude" ? "Sign in with a Claude subscription in Claude Code. API keys do not expose subscription limits." : provider === "codex" || provider === "openai"
         ? `Sign in with ChatGPT in ${source}. API keys do not expose subscription limits.`
         : `Connect this provider in OpenCode to see its limits.` };
     }
     const identity = JSON.stringify(credential), cached = this.cache.get(provider);
     this.identities.set(provider, identity);
     const previous = cached?.identity === identity ? cached.value : undefined;
-    if (credential.expires !== null && credential.expires <= this.now()) return { ...empty, status: "sign_in_required", message: `Open ${source} to renew your sign-in, then refresh.` };
+    if ("expires" in credential && credential.expires !== null && credential.expires <= this.now()) return { ...empty, status: "sign_in_required", message: `Open ${source} to renew your sign-in, then refresh.` };
     // Manual refresh and reset deadlines must not bypass an upstream cooldown.
     if (previous?.retry_at != null && previous.retry_at > this.now()) return previous;
     const resetDue = previous?.limits.some(w => w.reset_at !== null && w.reset_at > (previous.updated_at ?? 0) && w.reset_at <= this.now());
-    const cacheTime = provider === "claude" ? 5 * 60_000 : 60_000;
+    const cacheTime = provider === "claude" || provider === "gemini" ? 5 * 60_000 : 60_000;
     if (!refresh && previous?.status === "ready" && this.now() - previous.updated_at! < cacheTime && !resetDue) return previous;
     const key = `${provider}:${identity}`;
     const inFlight = this.pending.get(key);
@@ -238,10 +248,15 @@ export class QuotaService {
     return object(await response.json());
   }
 
-  private async load(provider: QuotaProvider, credential: Credential, empty: ProviderQuota, previous?: ProviderQuota): Promise<{ value: ProviderQuota; retryAfterMs?: number }> {
+  private async load(provider: QuotaProvider, credential: QuotaInput, empty: ProviderQuota, previous?: ProviderQuota): Promise<{ value: ProviderQuota; retryAfterMs?: number }> {
     try {
       let parsed: { limits: QuotaWindow[]; plan: string | null };
-      if (provider === "openai" || provider === "codex") parsed = parseOpenAI(await this.request(OPENAI_URL, credential), this.now());
+      if ("cli" in credential) {
+        const result = await antigravityQuota(credential.cli);
+        if (result.status !== "ready") throw new QuotaError(result.status, result.message, result.retryAfterMs);
+        parsed = { limits: result.limits, plan: null };
+      }
+      else if (provider === "openai" || provider === "codex") parsed = parseOpenAI(await this.request(OPENAI_URL, credential), this.now());
       else if (provider === "claude") parsed = { limits: parseClaude(await this.request(CLAUDE_URL, credential, undefined, { "anthropic-beta": "oauth-2025-04-20" }), this.now()), plan: credential.plan ?? null };
       else if (provider === "kimi") parsed = parseKimi(await this.request(KIMI_URL, credential), this.now());
       else {
@@ -260,12 +275,13 @@ export class QuotaService {
       }
       if (!parsed.limits.length) throw new QuotaError("unavailable", "Provider did not return any recognized usage limits.");
       const order = { fiveHour: 0, weekly: 1, monthly: 2, period: 3 };
-      parsed.limits.sort((a, b) => order[a.kind] - order[b.kind]);
+      if (provider !== "gemini") parsed.limits.sort((a, b) => order[a.kind] - order[b.kind]);
       return { value: { ...empty, ...parsed, status: "ready", updated_at: this.now() } };
     } catch (error) {
       const message = error instanceof QuotaError ? error.message : "Unable to reach the provider or read its limits. Try again shortly.";
-      const value: ProviderQuota = previous?.limits.length ? { ...previous, status: "stale", message }
-        : { ...empty, status: error instanceof QuotaError ? error.status : "unavailable", message };
+      const status = error instanceof QuotaError ? error.status : "unavailable";
+      const value: ProviderQuota = previous?.limits.length && (provider !== "gemini" || status === "unavailable")
+        ? { ...previous, status: "stale", message } : { ...empty, status, message };
       return { value, retryAfterMs: error instanceof QuotaError ? error.retryAfterMs : undefined };
     }
   }

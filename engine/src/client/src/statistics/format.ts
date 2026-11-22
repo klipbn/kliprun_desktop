@@ -14,7 +14,7 @@ export function duration(value: number | null): string {
   return `${count(hours)}h${remainder ? ` ${remainder}m` : ""}`;
 }
 export const sourceName = (source: string) => SESSION_SOURCE_NAMES[source as SessionSource] ?? source;
-export const sourceColor = (source: string) => source === "claude" ? "#d97757" : source === "codex" ? "#bc8cff" : source === "opencode2" ? "#3fb950" : "#58a6ff";
+export const sourceColor = (source: string) => source === "antigravity" ? "#67d6d3" : source === "claude" ? "#d97757" : source === "codex" ? "#bc8cff" : source === "opencode2" ? "#3fb950" : "#58a6ff";
 export const projectName = (directory: string) => directory === "__unknown__" || directory === "unknown" ? "Unknown" : directory.split(/[\\/]/).filter(Boolean).at(-1) || directory || "Unknown";
 export const readable = (value: string) => value === "unknown" || value === "__unknown__" || !value ? "Unknown" : value;
 export function dateLabel(at: number, timezone: string, full = false): string {

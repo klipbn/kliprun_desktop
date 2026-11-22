@@ -66,7 +66,8 @@ scope.onmessage = event => {
       const options = data as StatsOptions;
       store = new UsageStore(options.path);
       await importHistory(options.historyPath);
-      importer = new UsageImporter({ opencodePath: options.opencodePath, codexHome: options.codexHome, claudeHome: options.claudeHome, onProgress: saveSources }, store);
+      importer = new UsageImporter({ opencodePath: options.opencodePath, codexHome: options.codexHome, claudeHome: options.claudeHome,
+        antigravityHome: options.antigravityHome, onProgress: saveSources }, store);
       saveSources(importer.status);
       const connect = () => options.openCode2URL ? Promise.resolve(OpenCode.make({ baseUrl: options.openCode2URL })) : connectOpenCode2();
       openCode2Importer = new OpenCode2UsageImporter({ connect, onProgress: saveSources }, store);

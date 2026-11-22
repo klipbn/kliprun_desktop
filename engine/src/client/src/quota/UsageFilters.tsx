@@ -1,12 +1,13 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { CalendarDays, ChevronDown, X } from "lucide-react";
 import type { StatsFilters } from "@shared/usage";
+import { SESSION_SOURCES } from "@shared/types";
 import { dateRange, dateText } from "../statistics/filters";
 import { sourceName } from "../statistics/format";
 import { USAGE_PERIODS, type UsageActivityMode, type UsagePeriod } from "./overview";
 
 export function UsageSourceSelect({ source, onChange, label }: { source: string; onChange: (value: string) => void; label: string }) {
-  return <label className="usage-agent-filter"><span>Agent</span><select aria-label={label} value={source} onChange={event => onChange(event.target.value)}><option value="">All agents</option>{["opencode", "opencode2", "codex", "claude"].map(id => <option key={id} value={id}>{sourceName(id)}</option>)}</select></label>;
+  return <label className="usage-agent-filter"><span>Agent</span><select aria-label={label} value={source} onChange={event => onChange(event.target.value)}><option value="">All agents</option>{SESSION_SOURCES.map(id => <option key={id} value={id}>{sourceName(id)}</option>)}</select></label>;
 }
 export function UsageModeTabs({ mode, onChange, label }: { mode: UsageActivityMode; onChange: (mode: UsageActivityMode) => void; label: string }) {
   return <div className="usage-modes" role="group" aria-label={label}>{([ ["daily", "Daily"], ["weekly", "Weekly"], ["cumulative", "Cumulative"] ] as const).map(([key, text]) => <button type="button" key={key} aria-pressed={mode === key} onClick={() => onChange(key)}>{text}</button>)}</div>;

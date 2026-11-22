@@ -23,13 +23,14 @@ import KlipRunCore
     try await click(356,110) // Usage tab.
     let before = try #require(host.bitmapImageRepForCachingDisplay(in:host.bounds));host.cacheDisplay(in:host.bounds,to:before)
     try #require(before.representation(using:.png,properties:[:])).write(to:URL(fileURLWithPath:"/private/tmp/kliprun-usage-settings-before.png"))
-    try await click(180,523) // Disable all.
+    try await click(180,572) // Disable all.
     #expect(store.preferences.usageEnabledProviders.isEmpty)
+    try await click(200,519) // Gemini.
     try await click(200,372) // Claude.
     try await click(200,323) // Codex.
     try await click(481,372) // Move Claude above Codex.
-    #expect(store.preferences.usageEnabledProviders == ["claude", "codex"])
-    #expect(AppPreferences(defaults: defaults).usageEnabledProviders == ["claude", "codex"])
+    #expect(store.preferences.usageEnabledProviders == ["claude", "codex", "gemini"])
+    #expect(AppPreferences(defaults: defaults).usageEnabledProviders == ["claude", "codex", "gemini"])
     for (width, height, name) in [(560.0,850.0,"normal"),(500.0,660.0,"small")] {
         window.setContentSize(NSSize(width:width,height:height));host.layoutSubtreeIfNeeded()
         try await Task.sleep(for:.milliseconds(40))

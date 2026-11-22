@@ -71,3 +71,17 @@ import Testing
     let resume = AgentLaunch.make(source: "claude", home: "/Users/test", inherited: [:], sessionID: "claude:\(id)")
     #expect(resume?.arguments == ["-lic", "exec claude --resume \(id)"])
 }
+
+@Test func antigravityLaunchUsesAgyAndResumesTheRequestedConversation() {
+    let id = "01900000-0000-7000-8000-000000000001"
+    let launch = AgentLaunch.make(source: "antigravity", home: "/Users/test", inherited: [:])
+    #expect(launch?.arguments == ["-lic", "exec agy"])
+    #expect(launch?.environment["PATH"]?.hasPrefix("/Users/test/.local/bin:") == true)
+
+    let settings = AgentSettings(model: "gemini-4-neon", cliPath: "~/tools/agy",
+                                 arguments: "--effort high --continue --conversation 01900000-0000-7000-8000-000000000002")
+    let resume = AgentLaunch.make(source: "antigravity", home: "/Users/test", inherited: [:], sessionID: "antigravity:\(id)", settings: settings)
+    #expect(resume?.arguments == ["-lic", "exec /Users/test/tools/agy --conversation \(id) --model gemini-4-neon --effort high"])
+    #expect(AgentLaunch.make(source: "antigravity", home: "/Users/test", inherited: [:], sessionID: "antigravity:--continue") == nil)
+    #expect(AgentLaunch.make(source: "antigravity", home: "/Users/test", inherited: [:], sessionID: "claude:\(id)") == nil)
+}

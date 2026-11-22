@@ -1,12 +1,17 @@
-import { QUOTA_LABELS, type ProviderQuota, type QuotaProvider } from "@shared/quota";
+import { GEMINI_SHARED_GROUP, QUOTA_LABELS, type ProviderQuota, type QuotaProvider } from "@shared/quota";
 import { countdown, date, percent, resetScale, retryHint, tone } from "./format";
 import "./status-quota.css";
 
-const labels = { openai: "OpenAI OC", codex: "Codex", claude: "Claude", zai: "Z.ai", kimi: "Kimi" };
+const labels: Record<QuotaProvider, string> = { openai: "OpenAI OC", codex: "Codex", claude: "Claude", zai: "Z.ai", kimi: "Kimi", gemini: "Gemini" };
 const windows = [{ kind: "fiveHour", short: "5h", label: "5-hour" }, { kind: "weekly", short: "7d", label: "Weekly" }] as const;
 type Window = typeof windows[number];
+function displayedLimits(quota?: ProviderQuota) {
+  return windows.flatMap(window => quota?.limits.filter(limit => limit.kind === window.kind
+    && (quota.provider !== "gemini" || !limit.group || limit.group === GEMINI_SHARED_GROUP)) ?? []);
+}
 export function quotaWindowsFor(quotas: readonly (ProviderQuota | undefined)[]): readonly Window[] {
-  const reported = windows.filter(window => quotas.some(quota => quota?.limits.some(limit => limit.kind === window.kind)));
+  const limits = quotas.flatMap(displayedLimits);
+  const reported = windows.filter(window => limits.some(limit => limit.kind === window.kind));
   return reported.length ? reported : windows;
 }
 function QuotaRing({ value, label, reset = false }: { value: number | null; label: string; reset?: boolean }) {
@@ -20,7 +25,7 @@ function QuotaRing({ value, label, reset = false }: { value: number | null; labe
 }
 type Props = { provider: QuotaProvider; quota?: ProviderQuota; error?: string; pending?: boolean; now: number; rows: readonly Window[]; expanded?: boolean; onOpen?: () => void; showNotice?: boolean };
 export function QuotaProviderCard({ provider, quota, error, pending = false, now, rows, expanded = true, onOpen, showNotice = false }: Props) {
-  const limits = windows.flatMap(window => quota?.limits.filter(limit => limit.kind === window.kind) ?? []);
+  const limits = displayedLimits(quota);
   const cached = quota?.status === "stale" || Boolean(error);
   const due = limits.some(limit => limit.reset_at !== null && limit.reset_at <= now);
   const live = quota?.status === "ready" && !cached && !due && limits.length > 0;
@@ -37,14 +42,15 @@ export function QuotaProviderCard({ provider, quota, error, pending = false, now
         if (!limit) return <span key={window.kind} className="status-quota-window" data-kind={window.kind} data-missing="true" data-tone="unknown" aria-label={`${QUOTA_LABELS[provider]} ${window.label} limit not reported`}>
           <span className="status-quota-period">{window.short}</span><span className="status-quota-missing" aria-hidden="true">—</span><span className="status-quota-missing" aria-hidden="true">—</span>
         </span>;
-        const remainingLabel = `${QUOTA_LABELS[provider]} ${limit.label}: ${percent(limit.remaining_percent)}% remaining`, scale = resetScale(limit, now);
+        const windowLabel = `${QUOTA_LABELS[provider]} ${limit.label}`;
+        const remainingLabel = `${windowLabel}: ${percent(limit.remaining_percent)}% remaining`, scale = resetScale(limit, now);
         const resetText = limit.reset_at === null ? "Unknown" : limit.reset_at <= now ? "Pending" : countdown(limit.reset_at, now);
         const resetLabel = limit.reset_at === null ? "Reset time unavailable" : limit.reset_at <= now ? "Reset pending" : `Resets in ${resetText} (${date(limit.reset_at)}). Scale: next ${scale?.label} from now.`;
         return <span className="status-quota-window" key={window.kind} data-kind={window.kind} data-tone={live ? tone(limit.remaining_percent) : "unknown"}>
           <span className="status-quota-period" title={limit.label}>{window.short}</span>
           {expanded ? <>
             <span className="status-quota-capacity"><QuotaRing value={limit.remaining_percent} label={remainingLabel} /><span className="status-quota-percent">{percent(limit.remaining_percent)}%</span></span>
-            <span className="status-quota-reset" title={resetLabel}><QuotaRing value={scale?.percent ?? null} label={`${QUOTA_LABELS[provider]} ${limit.label}: ${resetLabel}`} reset /><span><strong>{resetText}</strong><small>{scale ? `next ${scale.label}` : limit.reset_at === null ? "Not reported" : "Refresh due"}</small></span></span>
+            <span className="status-quota-reset" title={resetLabel}><QuotaRing value={scale?.percent ?? null} label={`${windowLabel}: ${resetLabel}`} reset /><span><strong>{resetText}</strong><small>{scale ? `next ${scale.label}` : limit.reset_at === null ? "Not reported" : "Refresh due"}</small></span></span>
           </> : <><span className="status-quota-track" role="meter" aria-label={remainingLabel} aria-valuemin={0} aria-valuemax={100} aria-valuenow={limit.remaining_percent}><span style={{ width: `${limit.remaining_percent}%` }} /></span><span className="status-quota-percent">{percent(limit.remaining_percent)}%</span></>}
         </span>;
       })}

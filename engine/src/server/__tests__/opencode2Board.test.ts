@@ -43,7 +43,7 @@ test("V1 liveness is applied without waiting for a slow OpenCode 2 refresh", asy
   const service = new BoardService({
     engine, openCode2, history: new StatusHistoryStore(":memory:"),
     scanLiveness: async () => ({ sessionIds: new Set(), directories: new Set(), waitingIds: new Set(), busyIds: new Set(), fallbackDirectories: new Set(), sessionDirectories: new Map() }),
-    scanCodex: async () => [], scanClaude: async () => [],
+    scanCodex: async () => [], scanClaude: async () => [], scanAntigravity: async () => [],
   });
   try {
     const pending = service.refreshLivenessNow();
@@ -73,7 +73,7 @@ test("An unchanged OpenCode 2 snapshot does not rebuild the board a second time 
   const service = new BoardService({
     engine, openCode2, history: new StatusHistoryStore(":memory:"),
     scanLiveness: async () => ({ sessionIds: new Set(), directories: new Set(), waitingIds: new Set(), busyIds: new Set(), fallbackDirectories: new Set(), sessionDirectories: new Map() }),
-    scanCodex: async () => [], scanClaude: async () => [],
+    scanCodex: async () => [], scanClaude: async () => [], scanAntigravity: async () => [],
   });
   try {
     await service.refreshLivenessNow(); await Bun.sleep(10);
@@ -108,7 +108,7 @@ test("BoardService keeps V1 and V2 identities separate and serves async V2 detai
   const service = new BoardService({
     engine, openCode2, history: new StatusHistoryStore(":memory:"),
     scanLiveness: async () => ({ sessionIds: new Set(), directories: new Set(), waitingIds: new Set(), busyIds: new Set(), fallbackDirectories: new Set(), sessionDirectories: new Map() }),
-    scanCodex: async () => [], scanClaude: async () => [],
+    scanCodex: async () => [], scanClaude: async () => [], scanAntigravity: async () => [],
   });
   const app = new Hono();
   registerBoardRoute(app, service);

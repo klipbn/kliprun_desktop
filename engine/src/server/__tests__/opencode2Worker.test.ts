@@ -27,7 +27,7 @@ test("Statistics worker imports OpenCode 2 through the real HTTP client independ
     return Response.json({ _tag: "InvalidRequestError", message: "Not found" }, { status: 404 });
   } });
   const service = new StatsService({ path: join(home, "usage.sqlite3"), historyPath: join(home, "missing-history"),
-    opencodePath: join(home, "missing-opencode"), codexHome: home, claudeHome: join(home, "missing-claude"),
+    opencodePath: join(home, "missing-opencode"), codexHome: home, claudeHome: join(home, "missing-claude"), antigravityHome: home,
     openCode2URL: `http://127.0.0.1:${api.port}` });
 
   try {
@@ -39,11 +39,16 @@ test("Statistics worker imports OpenCode 2 through the real HTTP client independ
     }
     expect(recent?.sessions).toMatchObject([{ id: "opencode2:ses_root", source: "opencode2", title: "V2 HTTP session" }]);
 
-    const dashboard = await service.query("dashboard", { from: 0, to: at + 1_000, timezone: "UTC", sources: ["opencode2"],
-      agents: [], models: [], projects: [], role: "all", granularity: "day" }) as StatsDashboardPayload;
-    expect(dashboard.summary.tokens.total).toBe(138);
-    expect(dashboard.summary.calls).toBe(1);
-    expect(dashboard.sources).toContainEqual(expect.objectContaining({ source: "opencode2", state: "ready" }));
+    let dashboard: StatsDashboardPayload | undefined;
+    for (let attempt = 0; attempt < 100; attempt++) {
+      dashboard = await service.query("dashboard", { from: 0, to: at + 1_000, timezone: "UTC", sources: ["opencode2"],
+        agents: [], models: [], projects: [], role: "all", granularity: "day" }) as StatsDashboardPayload;
+      if (dashboard.sources.some(source => source.source === "opencode2" && source.state === "ready")) break;
+      await Bun.sleep(20);
+    }
+    expect(dashboard?.summary.tokens.total).toBe(138);
+    expect(dashboard?.summary.calls).toBe(1);
+    expect(dashboard?.sources).toContainEqual(expect.objectContaining({ source: "opencode2", state: "ready" }));
   } finally {
     await service.close();
     api.stop(true);
@@ -62,7 +67,7 @@ test("Statistics lists no OpenCode 2 source on a machine that has never run its 
   const deadURL = `http://127.0.0.1:${closed.port}`;
   closed.stop(true);
   const service = new StatsService({ path, historyPath: join(home, "missing-history"), opencodePath: join(home, "missing-opencode"),
-    codexHome: home, claudeHome: join(home, "missing-claude"), openCode2URL: deadURL });
+    codexHome: home, claudeHome: join(home, "missing-claude"), antigravityHome: home, openCode2URL: deadURL });
   try {
     let dashboard: StatsDashboardPayload | undefined;
     for (let attempt = 0; attempt < 50; attempt++) {

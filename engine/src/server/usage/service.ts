@@ -5,11 +5,13 @@ import type { StatsFilters, UsageObservation } from "@shared/usage";
 import { getDbPath } from "../storage/db";
 import { codexHome } from "../codex/storage";
 import { claudeHome } from "../claude/journal";
+import { antigravityHome } from "../antigravity/storage";
+import { isSessionId } from "@shared/sessionLink";
 import { defaultHistoryPath } from "../history";
 import { parseStatsFilters } from "./time";
 import { parseRecentSessionsQuery } from "./recent";
 
-export interface StatsOptions { path: string; historyPath: string; opencodePath: string; codexHome: string; claudeHome: string; openCode2URL?: string }
+export interface StatsOptions { path: string; historyPath: string; opencodePath: string; codexHome: string; claudeHome: string; antigravityHome: string; openCode2URL?: string }
 /** All history parsing and aggregation stays off the board's server thread. */
 export class StatsService {
   private worker!: Worker;
@@ -21,7 +23,7 @@ export class StatsService {
   private closed = false;
   private failure: Error | null = null;
   constructor(options: Partial<StatsOptions> = {}) {
-    this.options = { path: join(process.env.KLIPRUN_BUN_HOME ?? join(homedir(), ".kliprun_bun"), "usage.sqlite3"), historyPath: defaultHistoryPath(), opencodePath: getDbPath(), codexHome: codexHome(), claudeHome: claudeHome(), ...options };
+    this.options = { path: join(process.env.KLIPRUN_BUN_HOME ?? join(homedir(), ".kliprun_bun"), "usage.sqlite3"), historyPath: defaultHistoryPath(), opencodePath: getDbPath(), codexHome: codexHome(), claudeHome: claudeHome(), antigravityHome: antigravityHome(), ...options };
     this.start();
   }
   private start(): void {
@@ -97,8 +99,7 @@ export function registerStatsRoutes(app: Hono, service: StatsService): void {
   });
   app.get("/api/stats/office-usage", async c => {
     const requested = new URL(c.req.url).searchParams.getAll("session");
-    if (!requested.length || requested.length > 50 || requested.some(id =>
-      !/^ses_[a-zA-Z0-9_-]+$/.test(id) && !/^opencode2:ses_[a-zA-Z0-9_-]+$/.test(id) && !/^(?:codex|claude):[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id))) {
+    if (!requested.length || requested.length > 50 || requested.some(id => !isSessionId(id))) {
       return c.json({ error: "invalid office sessions" }, 400);
     }
     try {
@@ -124,7 +125,7 @@ export function registerStatsRoutes(app: Hono, service: StatsService): void {
   });
   app.get("/api/stats/session/:id", async c => {
     const id = c.req.param("id");
-    if (!/^ses_[a-zA-Z0-9_-]+$/.test(id) && !/^opencode2:ses_[a-zA-Z0-9_-]+$/.test(id) && !/^(?:codex|claude):[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id)) return c.json({ error: "invalid session id" }, 400);
+    if (!isSessionId(id)) return c.json({ error: "invalid session id" }, 400);
     let filters: StatsFilters;
     try { filters = parseStatsFilters(new URL(c.req.url)); } catch { return c.json({ error: "invalid statistics filters" }, 400); }
     try { c.header("Cache-Control", "no-store"); return c.json(await service.query("detail", filters, { sessionId: id })); }

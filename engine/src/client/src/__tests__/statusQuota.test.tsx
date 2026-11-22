@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 import { renderToStaticMarkup } from "react-dom/server";
 import { StatusQuota } from "../quota/StatusQuota";
+import { QuotaProviderCard, quotaWindowsFor } from "../quota/QuotaCard";
 import * as quotaFormat from "../quota/format";
 import type { ProviderQuota } from "@shared/quota";
 
@@ -90,6 +91,23 @@ test("expanded usage shows simultaneous remaining and reset rings for both windo
   expect(html).not.toContain('Plan usage');
   expect(html).not.toContain('Remaining · time until reset');
   expect(html).toContain('aria-label="Hide usage details"');
+});
+
+test("Gemini shows only shared limits in Usage and both footer modes", () => {
+  const gemini: ProviderQuota = { ...quota, provider: "gemini", limits: [
+    { ...quota.limits[1], group: "Gemini Models", remaining_percent: 90 },
+    { ...quota.limits[0], group: "Gemini Models", remaining_percent: 97 },
+    { ...quota.limits[0], group: "Gemini 4 Argon", remaining_percent: 0, reset_at: now - 1 },
+  ] };
+  const compact = renderToStaticMarkup(<StatusQuota quotas={{ gemini }} errors={{}} pending={[]} now={now} onOpen={() => {}} />);
+  const usage = renderToStaticMarkup(<QuotaProviderCard provider="gemini" quota={gemini} now={now} rows={quotaWindowsFor([gemini])} />);
+  for (const html of [compact, expanded({ gemini }), usage]) {
+    expect(html).not.toContain("Argon");
+    expect(html).not.toContain("Reset pending");
+    expect(html).toContain('aria-label="Gemini · Antigravity 5-hour: 90% remaining"');
+    expect(html).toContain('aria-label="Gemini · Antigravity Weekly: 97% remaining"');
+    expect(html.match(/role="meter"/g)).toHaveLength(2);
+  }
 });
 
 test("weekly-only Codex reserves the missing five-hour row beside a two-window provider", () => {

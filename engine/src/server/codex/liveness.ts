@@ -55,7 +55,7 @@ export function parseDaemonProcesses(output: string): string[] {
   return pids;
 }
 
-async function command(args: string[]): Promise<string> {
+export async function scanProcessCommand(args: string[]): Promise<string> {
   const proc = Bun.spawn(args, { stdout: "pipe", stderr: "ignore" });
   const timeout = setTimeout(() => proc.kill(), 2500);
   try {
@@ -68,16 +68,16 @@ async function command(args: string[]): Promise<string> {
 }
 
 export async function scanCodexCli(): Promise<CliProcess[]> {
-  const ps = await command(["ps", "-axo", "pid=,tty=,command="]);
+  const ps = await scanProcessCommand(["ps", "-axo", "pid=,tty=,command="]);
   const pids = parseCliProcesses(ps).slice(0, 100);
   if (!pids.length) return [];
   const daemonPids = parseDaemonProcesses(ps).slice(0, 20);
-  const starts = await command(["ps", "-p", pids.join(","), "-o", "pid=,lstart="]);
+  const starts = await scanProcessCommand(["ps", "-p", pids.join(","), "-o", "pid=,lstart="]);
   const generations = new Map(starts.trim().split("\n").map(line => {
     const match = line.trim().match(/^(\d+)\s+(.+)$/);
     return match ? [match[1], match[2]] : ["", ""];
   }));
-  const output = await command(["lsof", "-a", "-p", [...pids, ...daemonPids].join(","), "-Fpnf"]);
+  const output = await scanProcessCommand(["lsof", "-a", "-p", [...pids, ...daemonPids].join(","), "-Fpnf"]);
   return parseCodexFiles(output, pids, daemonPids, codexHome()).filter(p => generations.has(p.pid))
     .map(p => ({ ...p, startedAt: generations.get(p.pid)! }));
 }
