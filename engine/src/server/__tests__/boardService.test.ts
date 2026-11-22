@@ -302,6 +302,8 @@ test("failed Codex scan preserves cards and history until a successful scan conf
   const service = new BoardService({ engine, codex, history: new StatusHistoryStore(":memory:"),
     scanLiveness: async () => ({ directories: new Set([home]), sessionIds: new Set(["ses_test"]),
       waitingIds: new Set(), busyIds: new Set(), fallbackDirectories: new Set(), sessionDirectories: new Map() }),
+    scanClaude: async () => [],
+    scanAntigravity: async () => [],
     scanCodex: async () => {
       if (fail) throw new Error("CLI process scan unavailable");
       return exited ? [] : [{ pid: "10", cwd: home, rollouts: [rollout] }];

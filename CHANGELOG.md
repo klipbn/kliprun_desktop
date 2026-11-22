@@ -4,6 +4,13 @@ Notable changes to KlipRun Desktop are recorded here. Versions use [Semantic Ver
 
 ## [Unreleased]
 
+## [0.0.43] - 2026-11-22
+
+### Fixed
+
+- Keep live Antigravity sessions attached on Kanban, Office, and terminal links after `agy` checkpoints and closes its WAL-mode `conversation_summaries.db` without `-wal`/`-shm` sidecars, and retain the last confirmed card on transient index read errors.
+- Avoid `lsof` DNS and port-name resolution delays when scanning interactive Antigravity CLI processes.
+
 ## [0.0.42] - 2026-11-22
 
 ### Added

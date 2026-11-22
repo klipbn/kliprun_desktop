@@ -10,6 +10,7 @@ export class AntigravityAdapter {
   private processes: AntigravityProcess[] = [];
   private confirmed: CardPayload[] = [];
   private links: TerminalLink[] = [];
+  private lastSummaries = new Map<string, AntigravitySummary>();
   diagnostics: string[] = [];
 
   constructor(readonly home = antigravityHome()) {}
@@ -28,8 +29,18 @@ export class AntigravityAdapter {
     let summaries = new Map<string, AntigravitySummary>();
     const uniqueIds = [...counts].filter(([, count]) => count === 1).map(([id]) => id);
     if (uniqueIds.length) {
-      try { summaries = antigravitySummaries(this.home, uniqueIds); }
-      catch { this.diagnostics = ["Antigravity conversation index unavailable"]; }
+      try {
+        summaries = antigravitySummaries(this.home, uniqueIds);
+        this.lastSummaries = new Map(summaries);
+      } catch {
+        this.diagnostics = ["Antigravity conversation index unavailable"];
+        for (const id of uniqueIds) {
+          const cached = this.lastSummaries.get(id);
+          if (cached) summaries.set(id, cached);
+        }
+      }
+    } else {
+      this.lastSummaries.clear();
     }
     return this.processes.map(process => {
       const summary = process.sessionId ? summaries.get(process.sessionId) : undefined;
@@ -73,5 +84,5 @@ export class AntigravityAdapter {
       models: [], kanban_history: [], exists: !!session };
   }
 
-  close(): void { this.processes = []; this.confirmed = []; this.links = []; }
+  close(): void { this.processes = []; this.confirmed = []; this.links = []; this.lastSummaries.clear(); }
 }
