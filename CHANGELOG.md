@@ -4,6 +4,13 @@ Notable changes to KlipRun Desktop are recorded here. Versions use [Semantic Ver
 
 ## [Unreleased]
 
+## [0.0.44] - 2026-11-25
+
+### Added
+
+- Index Antigravity CLI local conversation transcripts (`transcript.jsonl`) to populate the session **Models** tab, **Statistics** and **Usage** model and token breakdowns, user turn counts, Office token totals, and live file watching using the raw Antigravity model names.
+- Show the active Antigravity model and context window usage bar on Kanban cards (resolving context limits from user overrides, the local model catalog, and built-in Antigravity defaults), and enrich Antigravity session detail messages with timestamps, models, token usage, tools, and errors.
+
 ## [0.0.43] - 2026-11-22
 
 ### Fixed

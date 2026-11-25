@@ -50,3 +50,15 @@ export function normalizeClaudeTokens(value: unknown): NormalizedUsage | null {
     cache_read: cached, cache_write: written,
   }, input === null || output === null || reasoning > (output ?? 0));
 }
+
+/** Antigravity transcript input and cache_read counters are exclusive; output includes reasoning. */
+export function normalizeAntigravityTokens(value: unknown): NormalizedUsage | null {
+  const data = record(value), input = nonnegative(data.input_tokens), output = nonnegative(data.output_tokens);
+  const cached = nonnegative(data.cache_read_tokens);
+  if (input === null && output === null && cached === null) return null;
+  const total = (input ?? 0) + (output ?? 0) + (cached ?? 0);
+  return normalize(total, {
+    input: input ?? 0, output: output ?? 0, reasoning: 0,
+    cache_read: cached ?? 0, cache_write: 0,
+  }, input === null || output === null);
+}

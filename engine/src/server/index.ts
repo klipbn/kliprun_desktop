@@ -62,7 +62,7 @@ app.use("*", async (c, next) => {
 const statistics = new StatsService();
 const openCode2 = new OpenCode2Adapter({ connect: () => connectOpenCode2(), liveDirectories: () => scanOpenCode2TuiCwds() });
 const service = new BoardService({ openCode2, observe: observation => statistics.observe(observation) });
-const watcher = new Watcher(undefined, undefined, () => [...service.codex.watchPaths(), ...service.claude.watchPaths()]);
+const watcher = new Watcher(undefined, undefined, () => [...service.codex.watchPaths(), ...service.claude.watchPaths(), ...service.antigravity.watchPaths()]);
 
 registerHealthRoute(app, service);
 registerBoardRoute(app, service);

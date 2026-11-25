@@ -62,18 +62,20 @@ export function parseModelLimitOverrides(raw: unknown): ModelLimitOverrides {
   return overrides;
 }
 
-let cache: { mtimeMs: number; overrides: ModelLimitOverrides; limits: Map<string, number> } | null =
+let cache: { path: string; mtimeMs: number; size: number; overrides: ModelLimitOverrides; limits: Map<string, number> } | null =
   null;
-let overridesCache: { mtimeMs: number; overrides: ModelLimitOverrides } | null = null;
+let overridesCache: { path: string; mtimeMs: number; size: number; overrides: ModelLimitOverrides } | null = null;
 
 /** User overrides; absent or corrupt file means "no overrides". */
 function getModelLimitOverrides(): ModelLimitOverrides {
   const path = modelLimitsOverridesPath();
   try {
     const stats = statSync(path);
-    if (overridesCache && overridesCache.mtimeMs === stats.mtimeMs) return overridesCache.overrides;
+    if (overridesCache && overridesCache.path === path && overridesCache.mtimeMs === stats.mtimeMs && overridesCache.size === stats.size) {
+      return overridesCache.overrides;
+    }
     const overrides = parseModelLimitOverrides(JSON.parse(readFileSync(path, "utf8")));
-    overridesCache = { mtimeMs: stats.mtimeMs, overrides };
+    overridesCache = { path, mtimeMs: stats.mtimeMs, size: stats.size, overrides };
     return overrides;
   } catch {
     return EMPTY_OVERRIDES;
@@ -85,22 +87,27 @@ export function getModelLimits(): Map<string, number> {
   const path = modelsJsonPath();
   try {
     const stats = statSync(path);
-    if (cache && cache.mtimeMs === stats.mtimeMs && cache.overrides === overrides) return cache.limits;
+    if (cache && cache.path === path && cache.mtimeMs === stats.mtimeMs && cache.size === stats.size && cache.overrides === overrides) {
+      return cache.limits;
+    }
     const limits = parseModelLimits(JSON.parse(readFileSync(path, "utf8")) as ModelsCatalog);
     for (const [key, value] of overrides.exact) limits.set(key, value);
-    cache = { mtimeMs: stats.mtimeMs, overrides, limits };
+    cache = { path, mtimeMs: stats.mtimeMs, size: stats.size, overrides, limits };
     return limits;
   } catch {
-    return cache?.limits ?? new Map<string, number>();
+    return cache?.path === path ? cache.limits : new Map<string, number>();
   }
 }
 
 export function contextLimit(modelRef: string | null | undefined): number | null {
   if (!modelRef) return null;
-  const exact = getModelLimits().get(modelRef);
-  if (exact !== undefined) return exact;
+  const overrides = getModelLimitOverrides();
+  const exactOverride = overrides.exact.get(modelRef);
+  if (exactOverride !== undefined) return exactOverride;
+  const catalog = getModelLimits().get(modelRef);
+  if (catalog !== undefined) return catalog;
   const provider = modelRef.split("/")[0];
-  return getModelLimitOverrides().wildcards.get(provider) ?? null;
+  return overrides.wildcards.get(provider) ?? null;
 }
 
 /** Usage-bar data: percent of the context window spent. Null when limit unknown. */

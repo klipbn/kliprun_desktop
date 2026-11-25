@@ -136,4 +136,15 @@ describe("contextUsage with overrides", () => {
     useFixtureModelLimits("not json");
     expect(contextUsage("acme-proxy/llm-x", 123)).toBeNull();
   });
+
+  test("exact override applies even when models.json is absent", () => {
+    useFixtureModelLimits('{ "antigravity/custom-model": 512000 }');
+    process.env.KLIPRUN_BUN_MODELS = join(fixtureDir!, "missing-models.json");
+    expect(contextUsage("antigravity/custom-model", 256_000)).toEqual({
+      model: "custom-model",
+      percent: 50,
+      used: 256_000,
+      limit: 512_000,
+    });
+  });
 });
