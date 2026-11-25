@@ -9,6 +9,7 @@ import { nonnegative, normalizeCodexTokens, normalizeOpenCodeTokens, record } fr
 import { claudeHome, claudeJournals, readClaudeJournal } from "../claude/journal";
 import type { SessionSource } from "@shared/types";
 import { antigravitySummaries, antigravitySummaryPath } from "../antigravity/storage";
+import { antigravityTranscriptPath, readAntigravityTranscript } from "../antigravity/transcript";
 
 const PAGE = 250;
 const BLOCK = 4 * 1024 * 1024;
@@ -146,13 +147,44 @@ export class UsageImporter {
   private async importAntigravity(home: string): Promise<void> {
     if (!existsSync(antigravitySummaryPath(home))) throw new Error("Antigravity conversation index unavailable");
     const summaries = [...antigravitySummaries(home).values()].filter(row => row.steps > 0 && row.session.directory);
-    let indexed = 0;
+    this.update("antigravity", { total: summaries.length });
+    let indexed = 0, skipped = 0, missing = 0, withTranscript = 0;
+    const availabilityMessage = (): string | null => missing === 0 ? null
+      : withTranscript === 0 ? "Session history and observed time only"
+      : `${missing} ${missing === 1 ? "transcript" : "transcripts"} unavailable`;
     for (const { session } of summaries) {
       this.checkStopped();
       this.sink.upsertSession(session);
-      if (++indexed % PAGE === 0) await pause();
+      const rawId = session.id.slice("antigravity:".length);
+      const transcriptPath = antigravityTranscriptPath(home, rawId);
+      if (transcriptPath && existsSync(transcriptPath)) {
+        try {
+          const stat = statSync(transcriptPath);
+          const key = `antigravity:transcript:${rawId}`;
+          const revision = `1:${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeMs}`;
+          const previous = record(this.sink.getCheckpoint(key));
+          if (previous.revision === revision) {
+            skipped += Number(previous.skipped ?? 0);
+          } else {
+            const transcript = readAntigravityTranscript(transcriptPath, session.id, { maxBytes: Infinity, includeDetails: false });
+            this.checkStopped();
+            this.sink.replaceEvents(session.id, transcript.events);
+            this.sink.setCheckpoint(key, { revision, skipped: transcript.skipped });
+            skipped += transcript.skipped;
+          }
+          withTranscript++;
+        } catch (error) {
+          if (error instanceof ImportCancelled) throw error;
+          missing++;
+        }
+      } else {
+        missing++;
+      }
+      indexed++;
+      this.update("antigravity", { indexed, skipped, message: availabilityMessage() });
+      if (indexed % PAGE === 0 || withTranscript > 0) await pause();
     }
-    this.update("antigravity", { indexed, total: indexed, message: indexed ? "Session history and observed time only" : null });
+    this.update("antigravity", { indexed, total: summaries.length, skipped, message: availabilityMessage() });
   }
 
   private async importClaude(): Promise<void> {

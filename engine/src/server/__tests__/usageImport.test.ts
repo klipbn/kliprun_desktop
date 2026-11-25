@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { UsageEvent, UsageSession } from "@shared/usage";
 import { UsageImporter, type UsageImportSink } from "../usage/importer";
-import { normalizeOpenCodeTokens, normalizeCodexTokens } from "../usage/normalize";
+import { normalizeOpenCodeTokens, normalizeCodexTokens, normalizeAntigravityTokens } from "../usage/normalize";
 
 const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true }); });
@@ -62,6 +62,18 @@ describe("usage token normalization", () => {
   });
   test("keeps an inconsistent source total unallocated instead of rendering categories exceeding it", () => {
     expect(normalizeOpenCodeTokens({ total: 5, input: 7, output: 2 })).toEqual({ tokens: { total: 5, input: 0, output: 0, reasoning: 0, cache_read: 0, cache_write: 0, other: 5 }, incomplete: true });
+  });
+  test("normalizes Antigravity exclusive input, cache_read, and output counters", () => {
+    expect(normalizeAntigravityTokens({ input_tokens: 3799, cache_read_tokens: 21388, output_tokens: 723 })).toEqual({
+      tokens: { total: 25910, input: 3799, output: 723, reasoning: 0, cache_read: 21388, cache_write: 0, other: 0 }, incomplete: false,
+    });
+    expect(normalizeAntigravityTokens({ input_tokens: 100, output_tokens: 20 })).toEqual({
+      tokens: { total: 120, input: 100, output: 20, reasoning: 0, cache_read: 0, cache_write: 0, other: 0 }, incomplete: false,
+    });
+    expect(normalizeAntigravityTokens({ input_tokens: 100 })).toEqual({
+      tokens: { total: 100, input: 100, output: 0, reasoning: 0, cache_read: 0, cache_write: 0, other: 0 }, incomplete: true,
+    });
+    expect(normalizeAntigravityTokens({ input_tokens: -1, output_tokens: NaN })).toBeNull();
   });
 });
 

@@ -124,22 +124,27 @@ function indexedMessages(body: string, offsets: Offsets, role: string): Array<{ 
   });
 }
 
-export function antigravityConversation(home: string, id: string): { summary: AntigravitySummary; messages: DetailMessage[] } | null {
+export interface AntigravityIndexedMessage {
+  step: number;
+  message: DetailMessage;
+}
+
+export function antigravityConversation(home: string, id: string): { summary: AntigravitySummary; messages: DetailMessage[]; entries: AntigravityIndexedMessage[] } | null {
   if (!CONVERSATION_UUID.test(id)) return null;
   return withSummaryDatabase(home, db => {
     const summary = readSummaries(db, [id]).get(id);
     if (!summary) return null;
-    let messages: DetailMessage[] = [];
+    let entries: AntigravityIndexedMessage[] = [];
     try {
       const chunks = db.query<{ user_body: string; agent_body: string; user_step_byte_offsets: Offsets; agent_step_byte_offsets: Offsets }, [string]>(
         `SELECT user_body, agent_body, user_step_byte_offsets, agent_step_byte_offsets
           FROM conversations_fts WHERE conversation_id = ? AND chunk_index >= 0`,
       ).all(id);
-      messages = chunks.flatMap(chunk => [
+      entries = chunks.flatMap(chunk => [
         ...indexedMessages(chunk.user_body, chunk.user_step_byte_offsets, "user"),
         ...indexedMessages(chunk.agent_body, chunk.agent_step_byte_offsets, "assistant"),
-      ]).sort((a, b) => b.step - a.step).map(entry => entry.message);
+      ]).sort((a, b) => b.step - a.step);
     } catch { /* The search index may be absent while Antigravity rebuilds it. */ }
-    return { summary, messages };
+    return { summary, entries, messages: entries.map(entry => entry.message) };
   });
 }
