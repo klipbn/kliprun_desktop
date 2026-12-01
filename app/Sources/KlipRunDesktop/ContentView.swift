@@ -135,7 +135,6 @@ struct ContentView: View {
                 Menu {
                     Button("New Terminal") { store.newTerminal() }
                     Button("New OpenCode") { store.launch(source: "opencode") }
-                    Button("New OpenCode 2") { store.launch(source: "opencode2") }
                     Button("New Codex") { store.launch(source: "codex") }
                     Button("New Claude Code") { store.launch(source: "claude") }
                     Button("New Antigravity") { store.launch(source: "antigravity") }

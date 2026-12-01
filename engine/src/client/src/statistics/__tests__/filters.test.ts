@@ -55,7 +55,7 @@ describe("statistics URL filters", () => {
     const filters = parseFilters("?from=0&to=1000000&timezone=UTC&source=opencode&source=opencode2&source=codex&agent=build&agent=plan&model=proxy%2Fgpt-6&project=%2Fa%20b&role=children&granularity=week");
     const query = serializeFilters(filters);
     expect(query.getAll("agent")).toEqual(["build", "plan"]);
-    expect(query.getAll("source")).toEqual(["opencode", "opencode2", "codex"]);
+    expect(query.getAll("source")).toEqual(["opencode", "codex"]);
     expect(parseFilters(query.toString())).toEqual(filters);
   });
 });

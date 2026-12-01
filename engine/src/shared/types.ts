@@ -1,7 +1,11 @@
 export type ColumnKey = "attention" | "running" | "idle";
-export const SESSION_SOURCE_NAMES = { opencode: "OpenCode", opencode2: "OpenCode 2", codex: "Codex CLI", claude: "Claude Code", antigravity: "Antigravity" };
+export const SESSION_SOURCE_NAMES = { opencode: "OpenCode", codex: "Codex CLI", claude: "Claude Code", antigravity: "Antigravity" };
 export type SessionSource = keyof typeof SESSION_SOURCE_NAMES;
 export const SESSION_SOURCES = Object.keys(SESSION_SOURCE_NAMES) as SessionSource[];
+/** Older saved filter URLs used the service version as a separate source. */
+export function canonicalSource(value: string): string {
+  return value === "opencode2" ? "opencode" : value;
+}
 export function isSessionSource(value: string): value is SessionSource {
   return Object.hasOwn(SESSION_SOURCE_NAMES, value);
 }

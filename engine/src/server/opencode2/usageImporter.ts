@@ -6,7 +6,7 @@ import type { UsageImportSink } from "../usage/importer";
 import { openCode2Model, openCode2Tokens, type OpenCode2Client } from "./adapter";
 
 const PAGE = 200;
-/** Set once an OpenCode 2 service has answered; until then the source stays out of status lists. */
+/** Set once an OpenCode service has answered; until then the source stays out of status lists. */
 export const OPENCODE2_SEEN_CHECKPOINT = "opencode2_service_seen";
 const pause = () => new Promise<void>(resolve => setTimeout(resolve, 0));
 class ImportCancelled extends Error {}
@@ -22,7 +22,7 @@ export class OpenCode2UsageImporter {
   private client: OpenCode2Client | undefined;
   private inFlight: Promise<UsageImportStatus> | null = null;
   private stopping = false;
-  private state: UsageImportStatus = { source: "opencode2", state: "loading", indexed: 0, total: 0, updated_at: null, skipped: 0, message: null };
+  private state: UsageImportStatus = { source: "opencode", state: "loading", indexed: 0, total: 0, updated_at: null, skipped: 0, message: null };
 
   constructor(private readonly options: OpenCode2UsageImporterOptions, private readonly sink: UsageImportSink) {}
 
@@ -51,9 +51,9 @@ export class OpenCode2UsageImporter {
     this.update({ state: "loading", indexed: 0, total: 0, skipped: 0, message: null });
     try {
       this.client ??= await this.options.connect();
-      if (!this.client) throw new Error("OpenCode 2 service is not running");
+      if (!this.client) throw new Error("OpenCode service is not running");
       const info = await this.client.server.info(this.requestOptions());
-      if (!info.version.startsWith("2.")) throw new Error(`Unsupported OpenCode 2 service version: ${info.version}`);
+      if (!info.version.startsWith("2.")) throw new Error(`Unsupported OpenCode service version: ${info.version}`);
       if (!this.discovered) { this.sink.setCheckpoint(OPENCODE2_SEEN_CHECKPOINT, true); this.seen = true; }
       const identity = `${info.pid}:${info.version}`;
       let cursor: string | undefined;
@@ -84,7 +84,7 @@ export class OpenCode2UsageImporter {
 
   private async importSession(row: SessionInfo, identity: string): Promise<void> {
     const sessionId = `opencode2:${row.id}`;
-    this.sink.upsertSession({ id: sessionId, source: "opencode2", parent_id: row.parentID ? `opencode2:${row.parentID}` : null,
+    this.sink.upsertSession({ id: sessionId, source: "opencode", parent_id: row.parentID ? `opencode2:${row.parentID}` : null,
       title: scrub(row.title ?? ""), directory: scrub(row.location.directory), created_at: row.time.created, updated_at: row.time.updated });
     const key = `opencode2:${row.id}`;
     const stamp = `2:${identity}:${row.time.updated}`;

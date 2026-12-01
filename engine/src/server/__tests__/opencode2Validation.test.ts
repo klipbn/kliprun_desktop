@@ -5,8 +5,8 @@ import { Hono } from "hono";
 import { registerStatsRoutes, type StatsService } from "../usage/service";
 
 test("Server history filters accept OpenCode 2 without widening other sources", () => {
-  expect(parseRecentSessionsQuery(new URL("http://localhost/api/recent-sessions?source=opencode2"))).toMatchObject({ source: "opencode2" });
-  expect(parseStatsFilters(new URL("http://localhost/api/stats?from=0&to=100&source=opencode2"), 100).sources).toEqual(["opencode2"]);
+  expect(parseRecentSessionsQuery(new URL("http://localhost/api/recent-sessions?source=opencode2"))).toMatchObject({ source: "opencode" });
+  expect(parseStatsFilters(new URL("http://localhost/api/stats?from=0&to=100&source=opencode2"), 100).sources).toEqual(["opencode"]);
   expect(() => parseRecentSessionsQuery(new URL("http://localhost/api/recent-sessions?source=opencode3"))).toThrow();
   expect(() => parseStatsFilters(new URL("http://localhost/api/stats?from=0&to=100&source=opencode3"), 100)).toThrow();
 });

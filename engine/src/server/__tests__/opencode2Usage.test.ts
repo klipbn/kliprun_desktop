@@ -1,9 +1,14 @@
 import { expect, test } from "bun:test";
+import { Database } from "bun:sqlite";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { SessionInfo, SessionMessageInfo } from "@opencode/client";
 import { OPENCODE2_SEEN_CHECKPOINT, OpenCode2UsageImporter } from "../opencode2/usageImporter";
 import type { OpenCode2Client } from "../opencode2/adapter";
 import { UsageStore } from "../usage/store";
-import type { UsageEvent } from "@shared/usage";
+import type { StatsFilters, UsageEvent } from "@shared/usage";
+import { buildDashboard, buildSessionDetail } from "../usage/aggregate";
 
 const at = Date.parse("2026-10-31T09:00:00Z");
 
@@ -54,10 +59,10 @@ test("OpenCode 2 history imports cursor pages once with namespaced sessions and 
   const importer = new OpenCode2UsageImporter({ connect: async () => api, now: () => at + 100 }, store);
 
   try {
-    expect(await importer.runOnce()).toMatchObject({ source: "opencode2", state: "ready", indexed: 2, total: 2, skipped: 0, updated_at: at + 100 });
+    expect(await importer.runOnce()).toMatchObject({ source: "opencode", state: "ready", indexed: 2, total: 2, skipped: 0, updated_at: at + 100 });
     const data = store.dataset();
     expect(data.sessions.map(row => row.id).sort()).toEqual(["opencode2:ses_child", "opencode2:ses_root"]);
-    expect(data.sessions.find(row => row.id === "opencode2:ses_child")).toMatchObject({ source: "opencode2", parent_id: "opencode2:ses_root" });
+    expect(data.sessions.find(row => row.id === "opencode2:ses_child")).toMatchObject({ source: "opencode", parent_id: "opencode2:ses_root" });
     expect(data.events.map(row => row.id).sort()).toEqual(["opencode2:message:msg_assistant", "opencode2:message:msg_user"]);
     expect(data.events.find(row => row.id === "opencode2:message:msg_user")).toMatchObject({ session_id: "opencode2:ses_root", kind: "turn", at: at - 900 });
     expect(data.events.find(row => row.id === "opencode2:message:msg_assistant")).toMatchObject({
@@ -82,7 +87,7 @@ test("Statistics counts migrated V1 messages only once but retains new V2 turns"
     agent: "build", model: "kimi/k3", tokens, cost: null, incomplete: false });
   try {
     store.upsertSession({ id: "ses_shared", source: "opencode", parent_id: null, title: "V1", directory: "/demo", created_at: 1, updated_at: 2 });
-    store.upsertSession({ id: "opencode2:ses_shared", source: "opencode2", parent_id: null, title: "V2", directory: "/demo", created_at: 1, updated_at: 3 });
+    store.upsertSession({ id: "opencode2:ses_shared", source: "opencode", parent_id: null, title: "V2", directory: "/demo", created_at: 1, updated_at: 3 });
     store.upsertEvents("ses_shared", [event("opencode:message:msg_migrated", "ses_shared", 100)]);
     store.upsertEvents("opencode2:ses_shared", [
       event("opencode2:message:msg_migrated", "opencode2:ses_shared", 100),
@@ -90,22 +95,62 @@ test("Statistics counts migrated V1 messages only once but retains new V2 turns"
     ]);
 
     expect(store.dataset().events.map(row => row.id).sort()).toEqual(["opencode2:message:msg_new", "opencode:message:msg_migrated"]);
+    const filters: StatsFilters = { from: 0, to: 1000, timezone: "UTC", sources: ["opencode"], agents: [], models: [], projects: [], role: "all", granularity: "day" };
+    const data = store.dataset(), dashboard = buildDashboard(data, filters, 1000);
+    expect(dashboard.facets.sources).toEqual(["opencode"]);
+    expect(dashboard.breakdowns.source).toMatchObject([{ key: "opencode", tasks: 1, calls: 2, tokens: { total: 20 } }]);
+    for (const id of ["ses_shared", "opencode2:ses_shared"]) {
+      expect(buildSessionDetail(data, filters, id).session).toMatchObject({ id: "opencode2:ses_shared", calls: 2, subagents: 0 });
+    }
   } finally {
     store.close();
   }
 });
 
+test("an existing usage index keeps both sources' session links under the OpenCode filter", () => {
+  const directory = mkdtempSync(join(tmpdir(), "kliprun-old-opencode-index-"));
+  const path = join(directory, "usage.sqlite");
+  try {
+    const old = new Database(path);
+    old.exec("CREATE TABLE usage_sessions(id TEXT PRIMARY KEY, data TEXT NOT NULL)");
+    for (const [id, source] of [["ses_one", "opencode"], ["opencode2:ses_two", "opencode2"]]) {
+      old.query("INSERT INTO usage_sessions VALUES(?,?)").run(id, JSON.stringify({ id, source, parent_id: null, title: id,
+        directory: "/demo", created_at: 1, updated_at: 2 }));
+    }
+    const store = new UsageStore(path);
+    try {
+      // A second KlipRun process reimports the same row after this store has opened.
+      old.query("UPDATE usage_sessions SET data=json_set(data,'$.source','opencode2') WHERE id=?").run("opencode2:ses_two");
+      for (const [id, total] of [["ses_one", 10], ["opencode2:ses_two", 15]] as const) {
+        store.upsertEvents(id, [{ id: id + ":message", session_id: id, at: 5, kind: "usage", agent: null, model: null,
+          tokens: { total, input: total, output: 0, reasoning: 0, cache_read: 0, cache_write: 0, other: 0 }, cost: null, incomplete: false }]);
+      }
+      const data = store.dataset();
+      for (const sources of [[], ["opencode"]]) {
+        const filters: StatsFilters = { from: 0, to: 1000, timezone: "UTC", sources, agents: [], models: [], projects: [], role: "all", granularity: "day" };
+        const dashboard = buildDashboard(data, filters, 1000);
+        expect(dashboard.facets.sources).toEqual(["opencode"]);
+        expect(dashboard.breakdowns.source).toMatchObject([{ key: "opencode", label: "OpenCode", calls: 2, tasks: 2, tokens: { total: 25 } }]);
+        expect(dashboard.token_activity.daily[0].tokens.total).toBe(25);
+      }
+      const recent = store.recentSessions({ source: "opencode" });
+      expect(recent.sessions.map(s => s.id).sort()).toEqual(["opencode2:ses_two", "ses_one"]);
+      expect(store.sessionCatalog().sessions.map(s => s.source)).toEqual(["opencode", "opencode"]);
+    } finally { old.close(); store.close(); }
+  } finally { rmSync(directory, { recursive: true, force: true }); }
+});
+
 test("Session lists show one copy of each V1 session migrated into OpenCode 2", () => {
   const store = new UsageStore(":memory:");
-  const row = (id: string, source: "opencode" | "opencode2", updated_at: number, extra: Partial<{ parent_id: string; directory: string }> = {}) =>
-    store.upsertSession({ id, source, parent_id: extra.parent_id ?? null, title: id, directory: extra.directory ?? "/demo", created_at: 1, updated_at });
+  const row = (id: string, updated_at: number, extra: Partial<{ parent_id: string; directory: string }> = {}) =>
+    store.upsertSession({ id, source: "opencode", parent_id: extra.parent_id ?? null, title: id, directory: extra.directory ?? "/demo", created_at: 1, updated_at });
   try {
-    row("ses_untouched", "opencode", 10); row("opencode2:ses_untouched", "opencode2", 10);
-    row("ses_continued", "opencode", 20); row("opencode2:ses_continued", "opencode2", 50);
-    row("ses_v1_newer", "opencode", 60); row("opencode2:ses_v1_newer", "opencode2", 30);
-    row("ses_v1_only", "opencode", 5); row("opencode2:ses_v2_only", "opencode2", 40);
+    row("ses_untouched", 10); row("opencode2:ses_untouched", 10);
+    row("ses_continued", 20); row("opencode2:ses_continued", 50);
+    row("ses_v1_newer", 60); row("opencode2:ses_v1_newer", 30);
+    row("ses_v1_only", 5); row("opencode2:ses_v2_only", 40);
     // A twin that is not itself listable must not hide the listable copy.
-    row("ses_hidden_twin", "opencode", 70, { directory: "" }); row("opencode2:ses_hidden_twin", "opencode2", 1);
+    row("ses_hidden_twin", 70, { directory: "" }); row("opencode2:ses_hidden_twin", 1);
 
     const listed = store.recentSessions({ limit: 100 });
     const expected = ["ses_v1_newer", "opencode2:ses_continued", "opencode2:ses_v2_only", "ses_untouched", "ses_v1_only", "opencode2:ses_hidden_twin"];
@@ -113,8 +158,8 @@ test("Session lists show one copy of each V1 session migrated into OpenCode 2", 
     expect(listed.total).toBe(expected.length);
     expect(store.recentSessions({ limit: 2, page: 1 }).sessions.map(row => row.id)).toEqual(expected.slice(2, 4));
     expect(store.recentSessions({ search: "continued" }).sessions.map(row => row.id)).toEqual(["opencode2:ses_continued"]);
-    expect(store.recentSessions({ source: "opencode2" }).sessions.map(row => row.id))
-      .toEqual(["opencode2:ses_continued", "opencode2:ses_v2_only", "opencode2:ses_hidden_twin"]);
+    expect(store.recentSessions({ source: "opencode" }).sessions.map(row => row.id))
+      .toEqual(expected);
     expect(store.sessionCatalog().sessions.map(row => row.id).sort())
       .toEqual([...expected, "ses_hidden_twin"].sort());
   } finally {
@@ -208,7 +253,7 @@ test("OpenCode 2 history requests time out independently of local importers", as
   const importer = new OpenCode2UsageImporter({ connect: async () => api, requestTimeoutMs: 5 }, store);
   try {
     const started = Date.now();
-    expect(await importer.runOnce()).toMatchObject({ source: "opencode2", state: "unavailable", message: "request aborted" });
+    expect(await importer.runOnce()).toMatchObject({ source: "opencode", state: "unavailable", message: "request aborted" });
     expect(Date.now() - started).toBeLessThan(100);
   } finally {
     importer.stop();
@@ -216,11 +261,11 @@ test("OpenCode 2 history requests time out independently of local importers", as
   }
 }, 500);
 
-test("Observed V2 intervals infer the OpenCode 2 source instead of V1", () => {
+test("Observed V2 intervals use the unified OpenCode source", () => {
   const store = new UsageStore(":memory:");
   try {
     store.importIntervals([{ id: 1, session_id: "opencode2:ses_live", directory: "/demo", column_name: "running", entered_at: 100, exited_at: null, duration_ms: null }], 100);
-    expect(store.dataset().sessions[0]).toMatchObject({ id: "opencode2:ses_live", source: "opencode2" });
+    expect(store.dataset().sessions[0]).toMatchObject({ id: "opencode2:ses_live", source: "opencode" });
   } finally {
     store.close();
   }

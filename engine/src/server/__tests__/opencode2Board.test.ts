@@ -8,9 +8,9 @@ import { registerBoardRoute, registerHealthRoute, registerSessionRoute } from ".
 
 const at = Date.parse("2026-10-31T09:00:00Z");
 
-function card(source: "opencode" | "opencode2", id: string): CardPayload {
+function card(id: string): CardPayload {
   return {
-    source, session_id: id, directory: "/demo", directory_name: "demo", title: id,
+    source: "opencode", session_id: id, directory: "/demo", directory_name: "demo", title: id,
     prompt_snippet: null, parent_id: null, agent: { name: "build" }, column: "running", stage: "Working",
     stage_since: at, running_since: at, last_event_at: at, reason: null, error: null, last_tool: null,
     message_count: 0, finished_at: null, tokens_total: null, model_ref: null, context: null, branch: null,
@@ -19,12 +19,12 @@ function card(source: "opencode" | "opencode2", id: string): CardPayload {
 }
 
 function detail(id: string): SessionDetailPayload {
-  return { source: "opencode2", session_id: id, title: "V2", directory: "/demo", branch: null,
+  return { source: "opencode", session_id: id, title: "V2", directory: "/demo", branch: null,
     repository_url: null, mrs: [], messages: [], models: [], kanban_history: [], exists: true };
 }
 
 test("V1 liveness is applied without waiting for a slow OpenCode 2 refresh", async () => {
-  const v1 = card("opencode", "ses_v1");
+  const v1 = card("ses_v1");
   let live = false;
   let finish: (() => void) | undefined;
   const openCode2 = {
@@ -90,9 +90,10 @@ test("An unchanged OpenCode 2 snapshot does not rebuild the board a second time 
 });
 
 test("BoardService keeps V1 and V2 identities separate and serves async V2 details", async () => {
-  const v1 = card("opencode", "ses_shared");
-  const v2 = card("opencode2", "opencode2:ses_shared");
+  const v1 = card("ses_shared");
+  const v2 = card("opencode2:ses_shared");
   const openCode2 = {
+    terminalLinks: () => [{ session_id: v2.session_id, pid: 123 }],
     cards: () => [v2], historyCards: () => [v2], refresh: async () => {}, detail: async (id: string) => detail(id),
     close: () => {}, diagnostics: [],
   } as unknown as OpenCode2Adapter;
@@ -118,9 +119,10 @@ test("BoardService keeps V1 and V2 identities separate and serves async V2 detai
   try {
     const board = await (await app.request("/api/board")).json() as BoardPayload;
     expect(board.columns.running.cards.map((row: CardPayload) => row.session_id).sort()).toEqual(["opencode2:ses_shared", "ses_shared"]);
+    expect(service.terminalLinks()).toContainEqual({ session_id: v2.session_id, pid: 123 });
     const response = await app.request(`/api/session/${encodeURIComponent(v2.session_id)}`);
     expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ source: "opencode2", session_id: v2.session_id, exists: true,
+    expect(await response.json()).toMatchObject({ source: "opencode", session_id: v2.session_id, exists: true,
       kanban_history: [{ column: "running", current: true }] });
     expect((await app.request(`/api/session/${encodeURIComponent("opencode2:../private")}`)).status).toBe(400);
 

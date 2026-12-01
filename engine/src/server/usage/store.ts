@@ -7,7 +7,6 @@ import { scrub } from "../security";
 import { buildSessionCatalog } from "./catalog";
 
 function sessionSource(sessionId: string): UsageSession["source"] {
-  if (sessionId.startsWith("opencode2:")) return "opencode2";
   if (sessionId.startsWith("codex:")) return "codex";
   if (sessionId.startsWith("claude:")) return "claude";
   if (sessionId.startsWith("antigravity:")) return "antigravity";
@@ -42,6 +41,9 @@ export class UsageStore {
       CREATE INDEX IF NOT EXISTS usage_attributions_interval ON usage_attributions(interval_id,start_at);
       CREATE TABLE IF NOT EXISTS usage_checkpoints(key TEXT PRIMARY KEY,data TEXT NOT NULL);
       PRAGMA user_version=1;`);
+    // Older running copies can write the versioned source into the shared history at any time.
+    this.db.exec(`CREATE TEMP VIEW session_history AS SELECT id, CASE json_extract(data,'$.source')
+      WHEN 'opencode2' THEN json_set(data,'$.source','opencode') ELSE data END AS data FROM usage_sessions`);
     if (!this.getCheckpoint("english_ui_placeholders_v1")) {
       // v0.8.0 cached a localized placeholder for missing metadata. Its
       // creation time is the observed interval start and it has no source
@@ -68,7 +70,7 @@ export class UsageStore {
     if (query.project) { conditions.push("json_extract(data,'$.directory') = ?"); values.push(query.project); }
     if (query.after) { conditions.push("json_extract(data,'$.updated_at') >= ?"); values.push(query.after); }
     const where = conditions.join(" AND "), page = query.page ?? 0, limit = query.limit ?? 50;
-    const ordered = `SELECT data FROM usage_sessions WHERE ${where} ORDER BY json_extract(data,'$.updated_at') DESC, id ASC`;
+    const ordered = `SELECT data FROM session_history AS usage_sessions WHERE ${where} ORDER BY json_extract(data,'$.updated_at') DESC, id ASC`;
     const terms = (query.search ?? "").normalize("NFKC").toLowerCase().split(/\s+/).filter(Boolean);
     let sessions: UsageSession[], total: number;
     if (terms.length) {
@@ -80,7 +82,7 @@ export class UsageStore {
         });
       total = matches.length; sessions = matches.slice(page * limit, (page + 1) * limit);
     } else {
-      total = this.db.query<{ total: number }, Array<string | number>>(`SELECT count(*) AS total FROM usage_sessions WHERE ${where}`).get(...values)!.total;
+      total = this.db.query<{ total: number }, Array<string | number>>(`SELECT count(*) AS total FROM session_history AS usage_sessions WHERE ${where}`).get(...values)!.total;
       sessions = this.db.query<{ data: string }, Array<string | number>>(`${ordered} LIMIT ? OFFSET ?`).all(...values, limit, page * limit).map(row => JSON.parse(row.data) as UsageSession);
     }
     const projects = this.db.query<{ directory: string }, []>(`SELECT DISTINCT json_extract(data,'$.directory') AS directory FROM usage_sessions WHERE ${roots} ORDER BY directory`).all().map(row => row.directory);
@@ -96,7 +98,7 @@ export class UsageStore {
     })();
   }
   sessionCatalog() {
-    const sessions = this.db.query<{ data: string }, []>(`SELECT data FROM usage_sessions WHERE json_extract(data,'$.parent_id') IS NULL AND ${NOT_SHADOWED_TWIN}`).all().map(r => JSON.parse(r.data) as UsageSession);
+    const sessions = this.db.query<{ data: string }, []>(`SELECT data FROM session_history AS usage_sessions WHERE json_extract(data,'$.parent_id') IS NULL AND ${NOT_SHADOWED_TWIN}`).all().map(r => JSON.parse(r.data) as UsageSession);
     const intervals = this.db.query<{ data: string }, []>("SELECT data FROM usage_intervals").all().map(r => JSON.parse(r.data) as UsageInterval);
     const attributions = this.db.query<{ interval_id: number; start: number; end: number; agent: string | null; model: string | null }, []>(
       "SELECT interval_id,start_at AS start,end_at AS end,agent,model FROM usage_attributions").all();
@@ -150,8 +152,7 @@ export class UsageStore {
       }
     })();
   }
-  officeUsage(sessionIds: string[]): OfficeUsagePayload {
-    const sources = this.getCheckpoint("sources") as UsageImportStatus[] ?? [];
+  officeUsage(sessionIds: string[], sources: UsageImportStatus[] = []): OfficeUsagePayload {
     const query = this.db.query<{ tokens: number | null; incomplete: number }, [string]>(`
       SELECT SUM(json_extract(data,'$.tokens.total')) AS tokens,
         COALESCE(MAX(json_extract(data,'$.incomplete')),0)
@@ -164,10 +165,10 @@ export class UsageStore {
       return { session_id, tokens: row.tokens, incomplete: row.tokens === null || !!row.incomplete || !status || status.state !== "ready" || status.skipped > 0 || status.message !== null };
     }) };
   }
-  dataset(): UsageDataset {
+  dataset(sources: UsageImportStatus[] = []): UsageDataset {
     const rows = <T>(table: string, key: string): T[] => {
       const result: T[] = [];
-      let cursor: string | number = key === "id" && table === "usage_sessions" ? "" : 0;
+      let cursor: string | number = table === "session_history" ? "" : 0;
       while (true) {
         const batch = this.db.query<{ cursor: string | number; data: string }, [string | number]>(`SELECT ${key} AS cursor,data FROM ${table} WHERE ${key}>? ORDER BY ${key} LIMIT 500`).all(cursor);
         for (const row of batch) result.push(JSON.parse(row.data) as T);
@@ -188,8 +189,8 @@ export class UsageStore {
     const legacyMessages = new Set(events.filter(event => event.id.startsWith("opencode:message:")).map(event => event.id));
     const deduplicated = events.filter(event => !event.id.startsWith("opencode2:message:")
       || !legacyMessages.has(event.id.replace(/^opencode2:message:/, "opencode:message:")));
-    return { sessions: rows<UsageSession>("usage_sessions", "id"), events: deduplicated, intervals: rows<UsageInterval>("usage_intervals", "id"), attributions,
-      observed_at: Number(this.getCheckpoint("observed_at") ?? 0), sources: this.getCheckpoint("sources") as UsageImportStatus[] ?? [] };
+    return { sessions: rows<UsageSession>("session_history", "id"), events: deduplicated, intervals: rows<UsageInterval>("usage_intervals", "id"), attributions,
+      observed_at: Number(this.getCheckpoint("observed_at") ?? 0), sources };
   }
   close(): void { this.db.close(); }
 }

@@ -1,4 +1,5 @@
 import type { StatsDashboardPayload, StatsFilters, StatsSessionPayload, StatsSessionRow, StatsSessionsPayload, UsageAttribution, UsageEvent, UsageImportStatus, UsageInterval, UsageMetrics, UsageSession, UsageTokens } from "@shared/usage";
+import { SESSION_SOURCE_NAMES } from "@shared/types";
 import { bucketBoundaries, dayKey, localMidnight, localParts, previousPeriod } from "./time";
 
 export interface UsageDataset {
@@ -22,16 +23,29 @@ export function unionDuration(ranges: Array<{ start: number; end: number }>): nu
   }
   return sum + end - start;
 }
-function roots(sessions: UsageSession[]): Map<string, string> {
+function sessionIndex(sessions: UsageSession[]): Map<string, UsageSession> {
   const byId = new Map(sessions.map(s => [s.id, s]));
+  for (const current of sessions) {
+    if (!current.id.startsWith("opencode2:")) continue;
+    const legacy = byId.get(current.id.slice("opencode2:".length));
+    if (!legacy) continue;
+    // A migrated session keeps its original ID inside the service namespace.
+    // Use one task for both sets of contributions, keeping either detail link valid.
+    const preferred = current.updated_at > legacy.updated_at ? current : legacy;
+    byId.set(current.id, preferred);
+    byId.set(legacy.id, preferred);
+  }
+  return byId;
+}
+function roots(byId: Map<string, UsageSession>): Map<string, string> {
   const result = new Map<string, string>();
-  for (const session of sessions) {
+  for (const [id, session] of byId) {
     const seen = new Set<string>();
     let cursor = session;
     while (cursor.parent_id && byId.has(cursor.parent_id) && !seen.has(cursor.id)) {
       seen.add(cursor.id); cursor = byId.get(cursor.parent_id)!;
     }
-    result.set(session.id, seen.has(cursor.id) ? session.id : cursor.id);
+    result.set(id, seen.has(cursor.id) ? session.id : cursor.id);
   }
   return result;
 }
@@ -57,7 +71,7 @@ function segments(data: UsageDataset, filters: StatsFilters): Segment[] {
   return result;
 }
 function contributions(data: UsageDataset, f: StatsFilters): Contribution[] {
-  const byId = new Map(data.sessions.map(s => [s.id, s])), rootIds = roots(data.sessions);
+  const byId = sessionIndex(data.sessions), rootIds = roots(byId);
   const accepts = (session: UsageSession | undefined, agent: string | null, model: string | null): session is UsageSession => !!session
     && (!f.sources.length || f.sources.includes(session.source))
     && (!f.projects.length || f.projects.includes(session.directory))
@@ -116,7 +130,10 @@ function groups(items: Contribution[], dimension: "source" | "agent" | "model" |
     const key = dimension === "source" ? item.session.source : dimension === "project" ? item.session.directory : item[dimension] ?? UNKNOWN;
     const list = map.get(key) ?? []; list.push(item); map.set(key, list);
   }
-  return [...map].map(([key, rows]) => ({ key, label: key === UNKNOWN ? "Unknown" : key, ...summarize(rows, timezone) }))
+  return [...map].map(([key, rows]) => {
+    const label = dimension === "source" ? SESSION_SOURCE_NAMES[rows[0].session.source] : key === UNKNOWN ? "Unknown" : key;
+    return { key, label, ...summarize(rows, timezone) };
+  })
     .sort((a, b) => b.tokens.total - a.tokens.total || (b.running_ms ?? 0) - (a.running_ms ?? 0));
 }
 function sessionRows(data: UsageDataset, items: Contribution[], timezone: string, individual = false): StatsSessionRow[] {
@@ -210,7 +227,7 @@ export function buildDashboard(data: UsageDataset, filters: StatsFilters, now = 
   };
 }
 export function buildSessionDetail(data: UsageDataset, filters: StatsFilters, id: string): StatsSessionPayload {
-  const rootIds = roots(data.sessions), root = rootIds.get(id) ?? id;
+  const rootIds = roots(sessionIndex(data.sessions)), root = rootIds.get(id) ?? id;
   const items = contributions(data, filters).filter(i => i.root === root);
   return { session: sessionRows(data, items, filters.timezone)[0] ?? null, participants: sessionRows(data, items, filters.timezone, true),
     models: groups(items, "model", filters.timezone), agents: groups(items, "agent", filters.timezone),

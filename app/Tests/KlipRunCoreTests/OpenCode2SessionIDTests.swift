@@ -23,15 +23,18 @@ private let bytes: [UInt8] = [0, 1, 61, 62, 63, 124, 200, 255, 7, 99, 128, 33, 2
     #expect(later < second && second < first)
     let random = ids.next()
     #expect(random.range(of: "^opencode2:ses_[0-9a-f]{12}[0-9A-Za-z]{14}$", options: .regularExpression) != nil)
-    let launch = try #require(AgentLaunch.make(source: "opencode2", home: "/Users/test", inherited: [:], sessionID: random))
-    #expect(launch.arguments == ["-lic", "exec opencode2 --session \(random.dropFirst("opencode2:".count))"])
+    let launch = try #require(AgentLaunch.make(source: "opencode", home: "/Users/test", inherited: [:], sessionID: random))
+    #expect(launch.arguments == ["-lic", "exec opencode --session \(random.dropFirst("opencode2:".count))"])
 }
 
-@Test func openCode2SessionIDIsNotAssignedWhenLaunchArgumentsChooseASession() {
+@Test func openCode2SessionIDIsNotAssignedWhenLaunchArgumentsChooseASession() throws {
+    #expect(OpenCodeSessionArguments(["--prompt", "--session"]).picksSession == false)
+    #expect(OpenCodeSessionArguments(["-s", "ses_user"]).sessionID == "opencode2:ses_user")
+    #expect(OpenCodeSessionArguments(["--session=ses_user", "--auto"]).remaining == ["--auto"])
     for arguments in ["", "--auto", "--prompt 'continue the plan'", "'--session'x"] {
-        #expect(OpenCode2SessionIDs.canAssign(to: AgentSettings(arguments: arguments)), "\(arguments)")
+        #expect(!OpenCodeSessionArguments(try #require(AgentSettings(arguments: arguments).parsedArguments)).picksSession, "\(arguments)")
     }
-    for arguments in ["-c", "--continue", "--auto -s ses_abc", "--session ses_abc", "--session=ses_abc", "'unclosed"] {
-        #expect(!OpenCode2SessionIDs.canAssign(to: AgentSettings(arguments: arguments)), "\(arguments)")
+    for arguments in ["-c", "--continue", "--auto -s ses_abc", "--session ses_abc", "--session=ses_abc"] {
+        #expect(OpenCodeSessionArguments(try #require(AgentSettings(arguments: arguments).parsedArguments)).picksSession, "\(arguments)")
     }
 }

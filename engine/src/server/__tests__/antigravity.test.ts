@@ -198,9 +198,8 @@ test("Antigravity usage importer indexes models, tokens, and turns idempotently 
   try {
     const importer = new UsageImporter({ antigravityHome: home, opencodePath: join(home, "missing"), codexHome: home, claudeHome: home }, store);
     const first = await importer.runOnce();
-    store.setCheckpoint("sources", first);
     expect(first.find(s => s.source === "antigravity")).toMatchObject({ state: "ready", indexed: 1, total: 1, skipped: 0, message: null });
-    expect(store.officeUsage([namespaced]).rows).toEqual([{ session_id: namespaced, tokens: 2950, incomplete: false }]);
+    expect(store.officeUsage([namespaced], first).rows).toEqual([{ session_id: namespaced, tokens: 2950, incomplete: false }]);
 
     const filters = parseStatsFilters(new URL("http://localhost/?from=0&to=1800000000000&timezone=UTC&source=antigravity"));
     const dashboard = buildDashboard(store.dataset(), filters, Date.parse("2026-11-22T16:00:00Z"));

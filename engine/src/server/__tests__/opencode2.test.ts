@@ -65,7 +65,7 @@ test("OpenCode 2 adapter creates namespaced live cards and completes them from A
   await adapter.refresh();
   expect(adapter.cards(at)).toHaveLength(1);
   expect(adapter.cards(at)[0]).toMatchObject({
-    source: "opencode2",
+    source: "opencode",
     session_id: "opencode2:ses_v2_root",
     parent_id: null,
     directory: "/demo",
@@ -94,7 +94,7 @@ test("OpenCode 2 details convert typed messages, tools and model usage", async (
 
   const detail = await adapter.detail("opencode2:ses_v2_root");
   expect(detail).toMatchObject({
-    source: "opencode2",
+    source: "opencode",
     session_id: "opencode2:ses_v2_root",
     title: "V2 fixture",
     directory: "/demo",
@@ -149,7 +149,7 @@ test("OpenCode 2 removes an idle session after its last terminal closes", async 
   const info = session();
   const active: Record<string, { type: "running" }> = { [info.id]: { type: "running" } };
   const directories = new Set(["/demo"]);
-  const adapter = new OpenCode2Adapter({ connect: async () => client(info, active), liveDirectories: async () => new Set(directories) });
+  const adapter = new OpenCode2Adapter({ connect: async () => client(info, active), liveTerminals: async () => ({ fallbackDirectories: new Set(directories), sessionPids: new Map() }) });
   await adapter.refresh();
   delete active[info.id];
   info.outcome = "succeeded";
@@ -166,7 +166,7 @@ test("OpenCode 2 removes an idle session after its last terminal closes", async 
 test("OpenCode 2 keeps an active background session without a terminal", async () => {
   const info = session();
   const active = { [info.id]: { type: "running" as const } };
-  const adapter = new OpenCode2Adapter({ connect: async () => client(info, active), liveDirectories: async () => new Set() });
+  const adapter = new OpenCode2Adapter({ connect: async () => client(info, active), liveTerminals: async () => ({ fallbackDirectories: new Set(), sessionPids: new Map() }) });
   await adapter.refresh();
   expect(adapter.cards(at)[0]).toMatchObject({ column: "running", stage: "Working" });
   adapter.close();
@@ -180,11 +180,29 @@ test("OpenCode 2 recovers the latest idle root in an open terminal directory aft
     session({ id: "ses_helper", parentID: info.id, time: { created: at, updated: at + 2 } }),
     info, session({ id: "ses_old", time: { created: at - 2_000, updated: at - 1_000 } }),
   ], cursor: {} })) as unknown as OpenCode2Client["session"]["list"];
-  const adapter = new OpenCode2Adapter({ connect: async () => api, liveDirectories: async () => new Set(["/demo"]) });
+  const adapter = new OpenCode2Adapter({ connect: async () => api, liveTerminals: async () => ({ fallbackDirectories: new Set(["/demo"]), sessionPids: new Map() }) });
   try {
     await adapter.refresh();
     expect(adapter.cards(at).map(card => card.session_id)).toEqual([`opencode2:${info.id}`]);
     expect(adapter.cards(at)[0]).toMatchObject({ column: "idle", stage: "Finished" });
+  } finally { adapter.close(); }
+});
+
+test("two idle OpenCode terminals in one folder recover their exact sessions and drop a closed tab", async () => {
+  const rows = ["ses_unrelated", "ses_first", "ses_second"].map(id => session({ id, outcome: "succeeded" }));
+  const api = client(rows[0], {});
+  api.session.list = async () => ({ data: rows, cursor: {} });
+  let sessionPids = new Map<string, number | null>([["ses_first", 12], ["ses_second", 23]]);
+  const adapter = new OpenCode2Adapter({ connect: async () => api,
+    liveTerminals: async () => ({ fallbackDirectories: new Set(), sessionPids }) });
+  try {
+    await adapter.refresh();
+    expect(adapter.cards(at).map(card => card.session_id).sort()).toEqual(["opencode2:ses_first", "opencode2:ses_second"]);
+    expect(adapter.terminalLinks()).toEqual([{ session_id: "opencode2:ses_first", pid: 12 }, { session_id: "opencode2:ses_second", pid: 23 }]);
+    sessionPids = new Map([["ses_first", null]]);
+    await adapter.refresh();
+    expect(adapter.cards(at).map(card => card.session_id)).toEqual(["opencode2:ses_first"]);
+    expect(adapter.terminalLinks()).toEqual([]);
   } finally { adapter.close(); }
 });
 
@@ -219,7 +237,7 @@ test("OpenCode 2 recovers idle terminals beyond the first session page", async (
     return { data: [info], cursor: {} };
   }) as unknown as OpenCode2Client["session"]["list"];
   const directories = new Set(["/demo"]);
-  const adapter = new OpenCode2Adapter({ connect: async () => api, liveDirectories: async () => new Set(directories) });
+  const adapter = new OpenCode2Adapter({ connect: async () => api, liveTerminals: async () => ({ fallbackDirectories: new Set(directories), sessionPids: new Map() }) });
   try {
     await adapter.refresh();
     expect(calls).toBe(2);
@@ -455,7 +473,7 @@ test("OpenCode 2 event refreshes reuse the last terminal scan instead of spawnin
     },
   })) as unknown as OpenCode2Client["event"]["subscribe"];
   const adapter = new OpenCode2Adapter({ connect: async () => api, eventRefreshIntervalMs: 1,
-    liveDirectories: async () => { scans++; return new Set(["/demo"]); } });
+    liveTerminals: async () => { scans++; return { fallbackDirectories: new Set(["/demo"]), sessionPids: new Map() }; } });
   try {
     await adapter.refresh();
     expect(scans).toBe(1);

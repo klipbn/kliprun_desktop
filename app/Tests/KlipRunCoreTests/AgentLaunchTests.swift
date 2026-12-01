@@ -26,7 +26,7 @@ import Testing
 
 @Test func embeddedTerminalsDoNotInheritTheLaunchersNoColorFlag() throws {
     let inherited = ["NO_COLOR": "1", "TERM": "dumb", "MY_SETTING": "preserved"]
-    for source in ["terminal", "codex", "claude", "opencode", "opencode2"] {
+    for source in ["terminal", "codex", "claude", "opencode"] {
         let launch = try #require(AgentLaunch.make(source: source, home: "/Users/test", inherited: inherited))
         #expect(launch.environment["NO_COLOR"] == nil)
         #expect(launch.environment["TERM"] == "xterm-256color")
@@ -46,16 +46,16 @@ import Testing
     #expect(codex?.arguments == ["-lic", "exec codex-vk -c 'tui.terminal_title=[\"session-id\"]' resume \(id)"])
     let opencode = AgentLaunch.make(source: "opencode", home: "/Users/test", inherited: [:], sessionID: "ses_abc-123")
     #expect(opencode?.arguments == ["-lic", "exec opencode --session ses_abc-123"])
-    let opencode2 = AgentLaunch.make(source: "opencode2", home: "/Users/test", inherited: [:], sessionID: "opencode2:ses_abc-123")
-    #expect(opencode2?.arguments == ["-lic", "exec opencode2 --session ses_abc-123"])
+    let opencode2 = AgentLaunch.make(source: "opencode", home: "/Users/test", inherited: [:], sessionID: "opencode2:ses_abc-123")
+    #expect(opencode2?.arguments == ["-lic", "exec opencode --session ses_abc-123"])
     // A model saved before OpenCode 2 lost its Model field must not make the TUI exit with "Unrecognized flag".
-    let modelled = AgentLaunch.make(source: "opencode2", home: "/Users/test", inherited: [:], sessionID: "opencode2:ses_abc-123",
+    let modelled = AgentLaunch.make(source: "opencode", home: "/Users/test", inherited: [:], sessionID: "opencode2:ses_abc-123",
                                     settings: AgentSettings(model: "openai/gpt-5", arguments: "--auto"))
-    #expect(modelled?.arguments == ["-lic", "exec opencode2 --session ses_abc-123 --auto"])
+    #expect(modelled?.arguments == ["-lic", "exec opencode --session ses_abc-123 --auto"])
 }
 
 @Test func resumeRejectsMismatchedOrUnsafeSessionIDs() {
-    for (source, id) in [("codex", "ses_abc"), ("opencode", "ses_a;touch /tmp/oops"), ("opencode2", "ses_abc"), ("opencode2", "opencode2:ses_a;touch /tmp/oops"), ("terminal", "ses_a"), ("codex", "codex:--last"), ("claude", "codex:01900000-0000-7000-8000-000000000001"), ("claude", "claude:--continue")] {
+    for (source, id) in [("codex", "ses_abc"), ("opencode", "ses_a;touch /tmp/oops"), ("opencode2", "ses_abc"), ("opencode", "opencode2:ses_a;touch /tmp/oops"), ("terminal", "ses_a"), ("codex", "codex:--last"), ("claude", "codex:01900000-0000-7000-8000-000000000001"), ("claude", "claude:--continue")] {
         #expect(AgentLaunch.make(source: source, home: "/Users/test", inherited: [:], sessionID: id) == nil)
     }
 }

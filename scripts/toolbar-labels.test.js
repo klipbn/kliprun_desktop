@@ -4,8 +4,8 @@ async (page, base = "http://127.0.0.1:18810") => {
   const test = await context.newPage(), errors = [];
   test.on("pageerror", error => errors.push(error.message));
   const check = (value, message) => { if (!value) throw new Error(message); };
-  const labels = ["OpenCode", "OpenCode 2", "Codex", "Claude Code", "Antigravity", "Terminal", "Sessions", "Kanban", "Office", "Git", "Workflow", "Usage", "Statistics", "Updates", "Shortcuts", "Settings"];
-  const actions = ["new-opencode", "new-opencode2", "new-codex", "new-claude", "new-antigravity", "show-terminal", "check-updates", "settings"];
+  const labels = ["OpenCode", "Codex", "Claude Code", "Antigravity", "Terminal", "Sessions", "Kanban", "Office", "Git", "Workflow", "Usage", "Statistics", "Updates", "Shortcuts", "Settings"];
+  const actions = ["new-opencode", "new-codex", "new-claude", "new-antigravity", "show-terminal", "check-updates", "settings"];
   const expanded = () => test.getByTestId("toolbar-labels-button").getAttribute("aria-expanded");
   try {
     for (const width of [1440, 980, 700, 500]) {

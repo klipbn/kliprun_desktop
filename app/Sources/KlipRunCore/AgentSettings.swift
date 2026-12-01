@@ -1,11 +1,10 @@
 import Foundation
 
 public struct AgentSettings: Equatable {
-    public static let sources = ["opencode", "opencode2", "codex", "claude", "antigravity"]
+    public static let sources = ["opencode", "codex", "claude", "antigravity"]
     public static func name(for source: String) -> String {
         switch source {
         case "opencode": "OpenCode"
-        case "opencode2": "OpenCode 2"
         case "codex": "Codex"
         case "claude": "Claude Code"
         case "antigravity": "Antigravity"
@@ -14,8 +13,8 @@ public struct AgentSettings: Equatable {
     }
 
     public static func command(for source: String) -> String { source == "antigravity" ? "agy" : source }
-    /// The OpenCode 2 TUI rejects `--model` ("Unrecognized flag"), so it has no Model setting.
-    public static func supportsModel(source: String) -> Bool { source != "opencode2" }
+    /// The OpenCode TUI rejects `--model` ("Unrecognized flag"), so it has no Model setting.
+    public static func supportsModel(source: String) -> Bool { source != "opencode" }
     public var model: String
     public var cliPath: String
     public var arguments: String
@@ -27,9 +26,12 @@ public struct AgentSettings: Equatable {
     }
 
     public init(source: String, defaults: UserDefaults) {
-        self.init(model: defaults.string(forKey: "agents.\(source).model") ?? "",
-                  cliPath: defaults.string(forKey: "agents.\(source).cliPath") ?? "",
-                  arguments: defaults.string(forKey: "agents.\(source).arguments") ?? "")
+        func setting(_ key: String) -> String {
+            if let value = defaults.string(forKey: "agents.\(source).\(key)") { return value }
+            guard source == "opencode", key != "model" else { return "" }
+            return defaults.string(forKey: "agents.opencode2.\(key)") ?? ""
+        }
+        self.init(model: setting("model"), cliPath: setting("cliPath"), arguments: setting("arguments"))
     }
 
     public func save(source: String, to defaults: UserDefaults) {

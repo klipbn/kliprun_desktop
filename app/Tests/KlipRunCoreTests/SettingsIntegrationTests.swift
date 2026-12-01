@@ -33,19 +33,17 @@ import SwiftUI
     }
     func descendants(_ view: NSView) -> [NSView] { [view] + view.subviews.flatMap(descendants) }
     func editableFields() -> [NSTextField] { descendants(host).compactMap { $0 as? NSTextField }.filter(\.isEditable) }
-    // Three fields per agent, except OpenCode 2, whose TUI has no model flag.
-    for _ in 0..<50 where editableFields().count != 14 { try await Task.sleep(for: .milliseconds(20)) }
+    // Three fields per agent, except OpenCode, whose TUI has no model flag.
+    for _ in 0..<50 where editableFields().count != 11 { try await Task.sleep(for: .milliseconds(20)) }
     let fields = editableFields()
-    #expect(fields.count == 14)
+    #expect(fields.count == 11)
     #expect(fields.contains { $0.placeholderString == "Automatic: agy" })
-    #expect(fields.filter { $0.placeholderString == "provider/model" }.count == 1)
-    let model = try #require(fields.first { $0.placeholderString == "provider/model" })
-    model.stringValue = "openai/test-model"
-    model.delegate?.controlTextDidChange?(Notification(name: NSControl.textDidChangeNotification, object: model))
+    let field = try #require(fields.first { $0.placeholderString == "Automatic: opencode" })
+    field.stringValue = "/custom/opencode"
+    field.delegate?.controlTextDidChange?(Notification(name: NSControl.textDidChangeNotification, object: field))
     try await Task.sleep(for: .milliseconds(30))
-    #expect(defaults.string(forKey: "agents.opencode.model") == "openai/test-model")
-    #expect(DesktopStore(defaults: defaults).agentSettings["opencode"]?.model == "openai/test-model")
-    #expect(DesktopStore(defaults: defaults).agentSettings["codex"]?.model == "")
+    #expect(DesktopStore(defaults: defaults).agentSettings["opencode"]?.cliPath == "/custom/opencode")
+    #expect(DesktopStore(defaults: defaults).agentSettings["codex"]?.cliPath == "")
     for (width, height, name) in [(560.0, 850.0, "normal"), (500.0, 660.0, "small")] {
         window.setContentSize(NSSize(width: width, height: height))
         host.layoutSubtreeIfNeeded()

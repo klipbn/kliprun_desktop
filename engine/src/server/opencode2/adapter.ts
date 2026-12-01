@@ -4,13 +4,15 @@ import { STALE_STREAM_MS } from "@shared/constants";
 import type { CardPayload, DetailMessage, ModelUsageSummary, SessionDetailPayload } from "@shared/types";
 import { scrub } from "../security";
 import { branchOf, repositoryOf } from "../vcs";
+import type { TerminalLink } from "../terminalLinks";
+import type { OpenCode2Terminals } from "./liveness";
 import { canonicalPath } from "../codex/liveness";
 
 export type OpenCode2Client = Pick<OpenCodeClient, "server" | "session" | "message" | "permission" | "form" | "event">;
 
 export interface OpenCode2AdapterOptions {
   connect: () => Promise<OpenCode2Client | undefined>;
-  liveDirectories?: () => Promise<Set<string> | null>;
+  liveTerminals?: () => Promise<OpenCode2Terminals | null>;
   requestTimeoutMs?: number;
   /** Minimum spacing of event-driven refreshes while events keep arriving (streaming). */
   eventRefreshIntervalMs?: number;
@@ -82,7 +84,7 @@ function modelUsage(messages: SessionMessageInfo[]): ModelUsageSummary[] {
 }
 
 function missingDetail(sessionId: string): SessionDetailPayload {
-  return { source: "opencode2", session_id: sessionId, title: "", directory: "", branch: null, repository_url: null,
+  return { source: "opencode", session_id: sessionId, title: "", directory: "", branch: null, repository_url: null,
     mrs: [], messages: [], models: [], kanban_history: [], exists: false };
 }
 
@@ -115,7 +117,7 @@ export class OpenCode2Adapter {
   private eventsDirty = false;
   private onChange: (() => void) | undefined;
   /** Last process scan; event-driven refreshes reuse it instead of spawning ps/lsof per event. */
-  private lastLiveDirectories: Set<string> | null | undefined;
+  private lastLiveTerminals: OpenCode2Terminals | null | undefined;
   /** Live directories whose recovery already searched beyond the first session page. */
   private recoveredKey: string | null = null;
   private signature = "";
@@ -172,18 +174,26 @@ export class OpenCode2Adapter {
     this.revision++;
   }
 
-  private async liveDirectorySnapshot(scanProcesses: boolean): Promise<Set<string> | null> {
-    if (!this.options.liveDirectories) return null;
-    if (!scanProcesses && this.lastLiveDirectories !== undefined) return this.lastLiveDirectories;
-    this.lastLiveDirectories = await this.options.liveDirectories();
-    return this.lastLiveDirectories;
+  private async liveTerminalSnapshot(scanProcesses: boolean): Promise<OpenCode2Terminals | null> {
+    if (!this.options.liveTerminals) return null;
+    if (!scanProcesses && this.lastLiveTerminals !== undefined) return this.lastLiveTerminals;
+    this.lastLiveTerminals = await this.options.liveTerminals();
+    return this.lastLiveTerminals;
+  }
+
+  terminalLinks(): TerminalLink[] {
+    const links: TerminalLink[] = [];
+    for (const [id, pid] of this.lastLiveTerminals?.sessionPids ?? []) {
+      if (pid !== null) links.push({ session_id: "opencode2:" + id, pid });
+    }
+    return links;
   }
 
   private async listen(): Promise<void> {
     while (!this.closed) {
       try {
         this.client ??= await this.options.connect();
-        if (!this.client) throw new Error("OpenCode 2 service is not running");
+        if (!this.client) throw new Error("OpenCode service is not running");
         for await (const event of this.client.event.subscribe({ signal: this.abort.signal })) {
           void event;
           if (this.closed) break;
@@ -211,16 +221,17 @@ export class OpenCode2Adapter {
     try {
       this.client ??= await this.options.connect();
       const client = this.client;
-      if (!client) throw new Error("OpenCode 2 service is not running");
+      if (!client) throw new Error("OpenCode service is not running");
       const info = await client.server.info(this.requestOptions());
-      if (!info.version.startsWith("2.")) throw new Error(`Unsupported OpenCode 2 service version: ${info.version}`);
-      const [listed, active, permissions, forms, liveDirectories] = await Promise.all([
+      if (!info.version.startsWith("2.")) throw new Error(`Unsupported OpenCode service version: ${info.version}`);
+      const [listed, active, permissions, forms, liveTerminals] = await Promise.all([
         client.session.list({ limit: 100, order: "desc" }, this.requestOptions()),
         client.session.active(this.requestOptions()),
         client.permission.request.list(undefined, this.requestOptions()),
         client.form.list(undefined, this.requestOptions()),
-        this.liveDirectorySnapshot(scanProcesses),
+        this.liveTerminalSnapshot(scanProcesses),
       ]);
+      const liveDirectories = liveTerminals?.fallbackDirectories ?? null;
       const sessions = new Map(listed.data.map(row => [row.id, row]));
       this.active = new Set(Object.keys(active));
       const attention = new Set([...permissions.data, ...forms.data].map(row => row.sessionID));
@@ -253,10 +264,12 @@ export class OpenCode2Adapter {
         page = await client.session.list({ limit: 100, cursor: page.cursor.next }, this.requestOptions());
       }
       const keepVisible = (id: string, row: SessionInfo): boolean => {
-        if (this.active.has(id) || this.attention.has(id) || !this.visible.has(id) || liveDirectories === null) return true;
+        if (this.active.has(id) || this.attention.has(id)) return true;
+        if (liveTerminals?.sessionPids.has(id)) return !row.time.archived;
+        if (liveDirectories === null) return true;
         return liveDirectories.has(canonicalPath(row.location.directory));
       };
-      for (const id of [...this.visible, ...this.active, ...this.attention]) {
+      for (const id of new Set([...this.visible, ...visible, ...(liveTerminals?.sessionPids.keys() ?? [])])) {
         if (sessions.has(id)) {
           if (keepVisible(id, sessions.get(id)!)) visible.add(id);
           continue;
@@ -266,8 +279,8 @@ export class OpenCode2Adapter {
           sessions.set(id, row);
           if (keepVisible(id, row)) visible.add(id);
         } catch (error) {
-          const wasVisible = this.visible.has(id) && !this.active.has(id) && !this.attention.has(id);
-          if (wasVisible && error instanceof Error && error.name === "SessionNotFoundError") continue;
+          // A terminal can reserve a session ID before its first message creates the session.
+          if (!this.active.has(id) && !this.attention.has(id) && error instanceof Error && error.name === "SessionNotFoundError") continue;
           throw error;
         }
       }
@@ -354,7 +367,7 @@ export class OpenCode2Adapter {
   private snapshot(now: number): CardPayload[] {
     if (this.lastSuccess && now - this.lastSuccess > STALE_STREAM_MS) {
       return this.current.map(card => ({ ...card, column: "idle", stage: "Status unknown", running_since: null,
-        reason: "OpenCode 2 service snapshot is stale.", finished_at: null }));
+        reason: "OpenCode service snapshot is stale.", finished_at: null }));
     }
     return this.current;
   }
@@ -376,7 +389,7 @@ export class OpenCode2Adapter {
       ]);
       const repository = repositoryOf(row.location.directory);
       return {
-        source: "opencode2",
+        source: "opencode",
         session_id: sessionId,
         title: scrub(row.title ?? "Session"),
         directory: scrub(row.location.directory),
@@ -424,7 +437,7 @@ export class OpenCode2Adapter {
       const stage = column === "attention" ? "Waiting for input" : column === "running" ? "Working" : failed ? "Error" : "Finished";
       const lastEvent = Math.max(row.time.updated, ...messages.map(message => message.time.created));
       cards.push({
-        source: "opencode2",
+        source: "opencode",
         session_id: `opencode2:${row.id}`,
         directory: scrub(row.location.directory),
         directory_name: scrub(basename(row.location.directory)),
@@ -437,7 +450,7 @@ export class OpenCode2Adapter {
         stage_since: column === "running" ? row.time.busy ?? row.time.updated : column === "attention" ? row.time.updated : row.time.idle ?? row.time.updated,
         running_since: column === "running" ? row.time.busy ?? null : null,
         last_event_at: lastEvent,
-        reason: column === "attention" ? "OpenCode 2 is waiting for input." : null,
+        reason: column === "attention" ? "OpenCode is waiting for input." : null,
         error: failed ? latestAssistant?.type === "assistant" ? scrub(latestAssistant.error?.message ?? "Turn failed") : "Turn failed" : null,
         last_tool: tools.length ? scrub(tools.at(-1)!.name) : null,
         message_count: messages.length,

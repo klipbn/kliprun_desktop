@@ -47,7 +47,7 @@ import Testing
     let settings = AgentSettings(model: "model's name", cliPath: "~/agent's CLI", arguments: #"--label "two words" --literal '$(echo expanded)' --empty ''"#)
     for source in AgentSettings.sources {
         for resumed in [false, true] {
-            let session = resumed ? source == "opencode" ? "ses_demo" : source == "opencode2" ? "opencode2:ses_demo" : "\(source):\(id)" : nil
+            let session = resumed ? source == "opencode" ? "ses_demo" : "\(source):\(id)" : nil
             let launch = try #require(AgentLaunch.make(source: source, home: directory.path, inherited: ["ZDOTDIR": directory.path], sessionID: session, settings: settings, isExecutable: { _ in true }))
             let child = Process(), output = Pipe()
             child.executableURL = URL(fileURLWithPath: "/bin/zsh"); child.arguments = launch.arguments
@@ -66,8 +66,19 @@ import Testing
                 }
             }
             // OpenCode 2 rejects --model, so a stored model must never reach its command line.
-            expected += (source == "opencode2" ? [] : ["--model", "model's name"]) + ["--label", "two words", "--literal", "$(echo expanded)", "--empty", ""]
+            expected += (source == "opencode" ? [] : ["--model", "model's name"]) + ["--label", "two words", "--literal", "$(echo expanded)", "--empty", ""]
             #expect(values == expected)
         }
     }
+}
+
+@Test func unifiedOpenCodeSettingsReadOldPathAndArgumentsUntilEdited() {
+    let suite = "KlipRun-unified-settings-\(UUID().uuidString)", defaults = UserDefaults(suiteName: suite)!
+    defer { defaults.removePersistentDomain(forName: suite) }
+    defaults.set("/custom/oc", forKey: "agents.opencode2.cliPath")
+    defaults.set("--auto", forKey: "agents.opencode2.arguments")
+    #expect(AgentSettings.sources == ["opencode", "codex", "claude", "antigravity"])
+    #expect(AgentSettings(source: "opencode", defaults: defaults) == AgentSettings(cliPath: "/custom/oc", arguments: "--auto"))
+    AgentSettings().save(source: "opencode", to: defaults)
+    #expect(AgentSettings(source: "opencode", defaults: defaults) == AgentSettings())
 }

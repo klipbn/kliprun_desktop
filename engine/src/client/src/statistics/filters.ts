@@ -1,5 +1,5 @@
 import type { StatsFilters } from "@shared/usage";
-import { isSessionSource } from "@shared/types";
+import { canonicalSource, isSessionSource } from "@shared/types";
 
 export type Preset = "today" | "yesterday" | "7" | "30" | "90" | "month" | "all" | "custom";
 const RELATIVE_PRESETS: string[] = ["today", "yesterday", "7", "30", "90", "month", "all"];
@@ -70,7 +70,7 @@ export function parseFilters(search: string, now = Date.now(), fallbackTimezone 
   const distinct = (key: string) => [...new Set(query.getAll(key).filter(Boolean))];
   const role = query.get("role"), granularity = query.get("granularity");
   return { ...range, timezone,
-    sources: distinct("source").filter(isSessionSource), agents: distinct("agent"), models: distinct("model"), projects: distinct("project"),
+    sources: [...new Set(distinct("source").map(canonicalSource).filter(isSessionSource))], agents: distinct("agent"), models: distinct("model"), projects: distinct("project"),
     role: role === "roots" || role === "children" ? role : "all", granularity: granularity === "week" || granularity === "month" ? granularity : granularity === "day" ? "day" : preset === "all" ? "month" : "day" };
 }
 export function serializeFilters(filters: StatsFilters): URLSearchParams {
