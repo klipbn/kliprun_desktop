@@ -50,7 +50,7 @@ for (const { name, root, binary } of variants) test(`${name} desktop server requ
       if (Array.isArray(openCode2Diagnostics) && openCode2Diagnostics.length) break;
       await Bun.sleep(50);
     }
-    expect(openCode2Diagnostics).toContain("OpenCode 2 service is not running");
+    expect(openCode2Diagnostics).toContain("OpenCode service is not running");
     const links = await fetch(`http://127.0.0.1:${port}/api/terminal-links`, { headers: { Authorization: "Bearer testtoken" } });
     expect(links.status).toBe(200);
     const stats = await fetch(`http://127.0.0.1:${port}/api/stats?from=1&to=2&timezone=UTC&period=custom`, { headers: { Authorization: "Bearer testtoken" } });

@@ -14,7 +14,7 @@ struct AgentSettingsView: View {
                 SettingsCard(title: name, subtitle: "", compact: true) {
                     HStack(spacing: 8) {
                         if AgentSettings.supportsModel(source: source) {
-                            field("Model", name: name, source: source, key: \.model, identifier: "model", placeholder: source == "opencode" ? "provider/model" : "Default")
+                            field("Model", name: name, source: source, key: \.model, identifier: "model", placeholder: "Default")
                                 .frame(width: 150)
                         }
                         field("CLI path", name: name, source: source, key: \.cliPath, identifier: "cli-path", placeholder: source == "codex" ? "Automatic: codex-vk or codex" : "Automatic: \(AgentSettings.command(for: source))")

@@ -346,11 +346,14 @@ final class DesktopStore: ObservableObject {
         else { launch(source: sources[index]) }
     }
 
-    /// Starts a new agent tab. OpenCode 2 has no process evidence for its sessions, so its tab is
-    /// launched with an app-assigned session ID and owns that card exactly, like a resumed tab.
+    /// Give each new OpenCode tab the same exact session identity used by its board card.
     func startAgent(source: String, directory: String) {
         let settings = agentSettings[source] ?? AgentSettings()
-        let sessionID = source == "opencode2" && OpenCode2SessionIDs.canAssign(to: settings) ? openCode2SessionIDs.next() : nil
+        var sessionID: String?
+        if source == "opencode", let args = settings.parsedArguments {
+            let selection = OpenCodeSessionArguments(args)
+            sessionID = selection.picksSession ? selection.sessionID : openCode2SessionIDs.next()
+        }
         startTerminal(source: source, directory: directory, resumeSessionID: sessionID)
     }
 
@@ -378,13 +381,15 @@ final class DesktopStore: ObservableObject {
     func resumeSession(_ id: String) {
         let source = AgentSettings.sources.first { id.hasPrefix("\($0):") } ?? "opencode"
         guard AgentLaunch.make(source: source, home: "", inherited: [:], sessionID: id) != nil else { return }
-        if let terminal = terminals.first(where: { $0.isRunning && ($0.sessionID == id || ($0.sessionID == nil && $0.resumeSessionID == id)) }) {
+        // The current OpenCode service reports migrated sessions under their namespaced board ID.
+        let boardID = source == "opencode" && id.hasPrefix("ses_") ? "opencode2:" + id : id
+        if let terminal = terminals.first(where: { $0.isRunning && ($0.sessionID == boardID || $0.sessionID == id || ($0.sessionID == nil && $0.resumeSessionID == boardID)) }) {
             selectTerminalTab(terminal.id)
             return
         }
-        guard let baseURL = runtime.baseURL, resumingSessions.insert(id).inserted else { return }
+        guard let baseURL = runtime.baseURL, resumingSessions.insert(boardID).inserted else { return }
         Task {
-            defer { resumingSessions.remove(id) }
+            defer { resumingSessions.remove(boardID) }
             do {
                 let detail: ResumeSessionDetail = try await DesktopAPI(baseURL: baseURL, token: runtime.token).get("api/session/\(id)")
                 var isDirectory: ObjCBool = false
@@ -393,7 +398,7 @@ final class DesktopStore: ObservableObject {
                       FileManager.default.fileExists(atPath: detail.directory, isDirectory: &isDirectory), isDirectory.boolValue else {
                     throw NSError(domain: "KlipRun", code: 1, userInfo: [NSLocalizedDescriptionKey: "The session or its original project folder is no longer available."])
                 }
-                startTerminal(source: source, directory: detail.directory, resumeSessionID: id)
+                startTerminal(source: source, directory: detail.directory, resumeSessionID: boardID)
             } catch {
                 let alert = NSAlert()
                 alert.messageText = "Could not resume session"
@@ -575,6 +580,11 @@ final class DesktopStore: ObservableObject {
             if let sessionID = terminal.sessionID, direct[sessionID] == nil { direct[sessionID] = terminal.id }
         }
         var result = direct
+        // Saved history and workflow selections can still refer to the pre-migration ID.
+        for (id, terminalID) in direct where id.hasPrefix("opencode2:ses_") {
+            let oldID = String(id.dropFirst("opencode2:".count))
+            if result[oldID] == nil { result[oldID] = terminalID }
+        }
         for card in board?.cards ?? [] {
             var ancestor = card.parentID
             while let id = ancestor {

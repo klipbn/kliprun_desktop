@@ -25,7 +25,7 @@ import { registerWorkflowRoutes } from './workflow/routes';
 import { VisibleAgents } from './workflow/visible';
 import { OpenCode2Adapter } from './opencode2/adapter';
 import { connectOpenCode2 } from './opencode2/client';
-import { scanOpenCode2TuiCwds } from './opencode2/liveness';
+import { scanOpenCode2Terminals } from './opencode2/liveness';
 
 function resolvePort(args: string[]): number {
   const flagIndex = args.indexOf("--port");
@@ -60,7 +60,7 @@ app.use("*", async (c, next) => {
 });
 
 const statistics = new StatsService();
-const openCode2 = new OpenCode2Adapter({ connect: () => connectOpenCode2(), liveDirectories: () => scanOpenCode2TuiCwds() });
+const openCode2 = new OpenCode2Adapter({ connect: () => connectOpenCode2(), liveTerminals: scanOpenCode2Terminals });
 const service = new BoardService({ openCode2, observe: observation => statistics.observe(observation) });
 const watcher = new Watcher(undefined, undefined, () => [...service.codex.watchPaths(), ...service.claude.watchPaths(), ...service.antigravity.watchPaths()]);
 

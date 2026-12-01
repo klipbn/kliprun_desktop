@@ -19,17 +19,28 @@ let timer: Timer | null = null;
 let openCode2Timer: Timer | null = null;
 let closing = false;
 
-function removeSource(source: UsageImportStatus["source"]): void {
-  if (!store) return;
-  const current = store.getCheckpoint("sources") as UsageImportStatus[] | null ?? [];
-  if (current.some(status => status.source === source)) store.setCheckpoint("sources", current.filter(status => status.source !== source));
-}
-function saveSources(update: UsageImportStatus | UsageImportStatus[]): void {
-  if (!store) return;
-  const current = store.getCheckpoint("sources") as UsageImportStatus[] | null ?? [];
-  const sources = new Map(current.map(status => [status.source, status]));
-  for (const status of Array.isArray(update) ? update : [update]) sources.set(status.source, status);
-  store.setCheckpoint("sources", [...sources.values()]);
+let legacyOpenCodePath: string;
+
+// Only the importers in this worker can report progress for its current refresh.
+function currentSources(): UsageImportStatus[] {
+  if (!importer) return [];
+  const statuses = importer.status;
+  if (openCode2Importer?.discovered) {
+    const current = openCode2Importer.status;
+    const index = statuses.findIndex(s => s.source === "opencode");
+    const legacy = statuses[index];
+    // The legacy database is optional on an installation that uses the OpenCode service.
+    statuses[index] = existsSync(legacyOpenCodePath) ? {
+      ...current,
+      state: [current.state, legacy.state].includes("unavailable") ? "unavailable"
+        : [current.state, legacy.state].includes("loading") ? "loading" : "ready",
+      indexed: current.indexed + legacy.indexed, total: current.total + legacy.total,
+      skipped: current.skipped + legacy.skipped,
+      updated_at: Math.max(current.updated_at ?? 0, legacy.updated_at ?? 0) || null,
+      message: [current.message, legacy.message].filter(Boolean).join(" · ") || null,
+    } : current;
+  }
+  return statuses;
 }
 async function importHistory(path: string): Promise<void> {
   if (!existsSync(path)) return;
@@ -48,13 +59,13 @@ async function importHistory(path: string): Promise<void> {
 }
 function refresh(): void {
   if (!importer || closing) return;
-  importRun = importer.runOnce().then(saveSources).catch(() => {
+  importRun = importer.runOnce().catch(() => {
     // Source errors are normally reported individually by the importer.
   }).finally(() => { if (!closing) timer = setTimeout(refresh, 30000); });
 }
 function refreshOpenCode2(): void {
   if (!openCode2Importer || closing) return;
-  openCode2ImportRun = openCode2Importer.runOnce().then(status => { if (openCode2Importer?.discovered) saveSources(status); }).catch(() => {
+  openCode2ImportRun = openCode2Importer.runOnce().catch(() => {
     // OpenCode 2 failures remain isolated from the local history importers.
   }).finally(() => { if (!closing) openCode2Timer = setTimeout(refreshOpenCode2, 30000); });
 }
@@ -67,12 +78,10 @@ scope.onmessage = event => {
       store = new UsageStore(options.path);
       await importHistory(options.historyPath);
       importer = new UsageImporter({ opencodePath: options.opencodePath, codexHome: options.codexHome, claudeHome: options.claudeHome,
-        antigravityHome: options.antigravityHome, onProgress: saveSources }, store);
-      saveSources(importer.status);
+        antigravityHome: options.antigravityHome }, store);
+      legacyOpenCodePath = options.opencodePath;
       const connect = () => options.openCode2URL ? Promise.resolve(OpenCode.make({ baseUrl: options.openCode2URL })) : connectOpenCode2();
-      openCode2Importer = new OpenCode2UsageImporter({ connect, onProgress: saveSources }, store);
-      // Without a V2 service ever seen, OpenCode 2 is simply not installed: no status, no warning.
-      if (openCode2Importer.discovered) saveSources(openCode2Importer.status); else removeSource("opencode2");
+      openCode2Importer = new OpenCode2UsageImporter({ connect }, store);
       refresh();
       refreshOpenCode2();
       reply(true); return;
@@ -89,10 +98,10 @@ scope.onmessage = event => {
       store.close(); store = null; reply(true); return;
     }
     const request = data as { filters: StatsFilters; sessionId: string; sessionIds: string[]; sort: string; page: number; limit: number; recent: RecentSessionsQuery };
-    if (op === "office") { reply(store.officeUsage(request.sessionIds)); return; }
+    if (op === "office") { reply(store.officeUsage(request.sessionIds, currentSources())); return; }
     if (op === "recent") { reply(store.recentSessions(request.recent)); return; }
     if (op === "catalog") { reply(store.sessionCatalog()); return; }
-    const dataset = store.dataset();
+    const dataset = store.dataset(currentSources());
     if (op === "dashboard") reply(buildDashboard(dataset, request.filters));
     else if (op === "sessions") reply(rankSessions(dataset, request.filters, request.sort, request.page, request.limit));
     else if (op === "detail") reply(buildSessionDetail(dataset, request.filters, request.sessionId));

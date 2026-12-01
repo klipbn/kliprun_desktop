@@ -138,7 +138,7 @@ export const SessionCard = memo(function SessionCard({ card, depth, selectedId, 
         >
           {actionLine}
         </span>
-        {card.agent && (card.source === "opencode" || card.source === "opencode2") && (
+        {card.agent && card.source === "opencode" && (
           <span className="max-w-full truncate px-1.5 py-0.5 rounded text-[10px] bg-surface border border-border text-text-secondary shrink-0">
             {card.agent.name}
           </span>

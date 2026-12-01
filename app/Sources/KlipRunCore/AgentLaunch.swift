@@ -19,11 +19,9 @@ public struct AgentLaunch {
                 guard sessionID.hasPrefix("codex:"), UUID(uuidString: String(sessionID.dropFirst(6))) != nil else { return nil }
                 resume = " resume \(sessionID.dropFirst(6))"
             case "opencode":
-                guard sessionID.range(of: "^ses_[a-zA-Z0-9_-]+$", options: .regularExpression) != nil else { return nil }
-                resume = " --session \(sessionID)"
-            case "opencode2":
-                guard sessionID.hasPrefix("opencode2:"), String(sessionID.dropFirst(10)).range(of: "^ses_[a-zA-Z0-9_-]+$", options: .regularExpression) != nil else { return nil }
-                resume = " --session \(sessionID.dropFirst(10))"
+                let rawID = sessionID.hasPrefix("opencode2:") ? String(sessionID.dropFirst("opencode2:".count)) : sessionID
+                guard rawID.range(of: #"\Ases_[a-zA-Z0-9_-]+\z"#, options: .regularExpression) != nil else { return nil }
+                resume = " --session \(rawID)"
             case "claude":
                 guard sessionID.hasPrefix("claude:"), UUID(uuidString: String(sessionID.dropFirst(7))) != nil else { return nil }
                 resume = " --resume \(sessionID.dropFirst(7))"
@@ -38,7 +36,8 @@ public struct AgentLaunch {
         let environment = Self.environment(source: source, home: home, inherited: inherited)
         let title = source == "codex" ? " -c 'tui.terminal_title=[\"session-id\"]'" : ""
         let model = AgentSettings.supportsModel(source: source) ? settings.model.trimmingCharacters(in: .whitespacesAndNewlines) : ""
-        let arguments = settings.parsedArguments ?? []
+        var arguments = settings.parsedArguments ?? []
+        if source == "opencode", sessionID != nil { arguments = OpenCodeSessionArguments(arguments).remaining }
         let options = (model.isEmpty ? [] : ["--model", model])
             + (source == "antigravity" && sessionID != nil ? antigravityResumeArguments(arguments) : arguments)
         let extra = options.isEmpty ? "" : " " + options.map(shellQuote).joined(separator: " ")

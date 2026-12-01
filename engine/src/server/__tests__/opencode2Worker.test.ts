@@ -33,22 +33,34 @@ test("Statistics worker imports OpenCode 2 through the real HTTP client independ
   try {
     let recent: RecentSessionsPayload | undefined;
     for (let attempt = 0; attempt < 100; attempt++) {
-      recent = await service.query("recent", null, { recent: { source: "opencode2" } }) as RecentSessionsPayload;
+      recent = await service.query("recent", null, { recent: { source: "opencode" } }) as RecentSessionsPayload;
       if (recent.sessions.length) break;
       await Bun.sleep(20);
     }
-    expect(recent?.sessions).toMatchObject([{ id: "opencode2:ses_root", source: "opencode2", title: "V2 HTTP session" }]);
+    expect(recent?.sessions).toMatchObject([{ id: "opencode2:ses_root", source: "opencode", title: "V2 HTTP session" }]);
 
     let dashboard: StatsDashboardPayload | undefined;
     for (let attempt = 0; attempt < 100; attempt++) {
-      dashboard = await service.query("dashboard", { from: 0, to: at + 1_000, timezone: "UTC", sources: ["opencode2"],
+      dashboard = await service.query("dashboard", { from: 0, to: at + 1_000, timezone: "UTC", sources: ["opencode"],
         agents: [], models: [], projects: [], role: "all", granularity: "day" }) as StatsDashboardPayload;
-      if (dashboard.sources.some(source => source.source === "opencode2" && source.state === "ready")) break;
+      if (dashboard.sources.some(source => source.source === "opencode" && source.state === "ready")) break;
       await Bun.sleep(20);
     }
     expect(dashboard?.summary.tokens.total).toBe(138);
     expect(dashboard?.summary.calls).toBe(1);
-    expect(dashboard?.sources).toContainEqual(expect.objectContaining({ source: "opencode2", state: "ready" }));
+    expect(dashboard?.facets.sources).toEqual(["opencode"]);
+    expect(dashboard?.breakdowns.source.map(row => row.key)).toEqual(["opencode"]);
+    expect(dashboard?.sources.filter(row => row.source.startsWith("opencode"))).toHaveLength(1);
+    expect(dashboard?.sources).toContainEqual(expect.objectContaining({ source: "opencode", state: "ready" }));
+
+    // An older running worker keeps publishing its independently named import statuses.
+    const legacy = new UsageStore(join(home, "usage.sqlite3"));
+    try {
+      legacy.setCheckpoint("sources", [{ ...dashboard!.sources.find(s => s.source === "opencode"), source: "opencode2" }]);
+      const refreshed = await service.query("dashboard", dashboard!.filters) as StatsDashboardPayload;
+      expect(refreshed.sources.filter(s => s.source.startsWith("opencode")))
+        .toEqual([expect.objectContaining({ source: "opencode", state: "ready", indexed: 1 })]);
+    } finally { legacy.close(); }
   } finally {
     await service.close();
     api.stop(true);

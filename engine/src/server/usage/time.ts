@@ -1,5 +1,5 @@
 import type { StatsFilters } from "@shared/usage";
-import { isSessionSource } from "@shared/types";
+import { canonicalSource, isSessionSource } from "@shared/types";
 
 const formatters = new Map<string, Intl.DateTimeFormat>();
 export function localParts(at: number, timezone: string): { year: number; month: number; day: number; hour: number; minute: number; second: number } {
@@ -93,7 +93,7 @@ export function parseStatsFilters(url: URL, now = Date.now()): StatsFilters {
   if (period && !["today", "yesterday", "7", "30", "90", "month", "all", "custom"].includes(period)) throw new Error("invalid statistics period");
   if (!["all", "roots", "children"].includes(role) || !["day", "week", "month"].includes(granularity)) throw new Error("invalid statistics filter");
   const list = (key: string) => [...new Set(q.getAll(key))].filter(Boolean);
-  const sources = list("source");
+  const sources = [...new Set(list("source").map(canonicalSource))];
   if (sources.some(source => !isSessionSource(source))) throw new Error("invalid statistics source");
   return { from, to, timezone, sources, agents: list("agent"), models: list("model"), projects: list("project"), role: role as StatsFilters["role"], granularity: granularity as StatsFilters["granularity"], ...(period ? { period: period as StatsFilters["period"] } : {}) };
 }

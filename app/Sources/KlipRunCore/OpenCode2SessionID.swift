@@ -32,13 +32,34 @@ public struct OpenCode2SessionIDs {
         var generator = SystemRandomNumberGenerator()
         return (0..<count).map { _ in UInt8.random(in: .min ... .max, using: &generator) }
     }
+}
 
-    /// Launch arguments that already pick a session (`--continue`, `--session`) keep their own choice.
-    public static func canAssign(to settings: AgentSettings) -> Bool {
-        guard let arguments = settings.parsedArguments else { return false }
-        return !arguments.contains { argument in
-            ["-c", "--continue", "-s", "--session"].contains(argument)
-                || argument.hasPrefix("--session=") || argument.hasPrefix("--continue=")
+// Keep an explicit session choice in new tabs, and let a history selection override it on resume.
+public struct OpenCodeSessionArguments {
+    public private(set) var picksSession = false
+    public private(set) var sessionID: String?
+    public private(set) var remaining: [String] = []
+
+    public init(_ arguments: [String]) {
+        var args = arguments[...]
+        while let option = args.popFirst() {
+            if option == "--" { remaining.append(option); remaining.append(contentsOf: args); break }
+            let flag = String(option.prefix { $0 != "=" })
+            if ["-s", "--session", "-c", "--continue"].contains(flag) {
+                let value: String?
+                if flag == "-s" || flag == "--session" {
+                    value = option == flag ? args.popFirst() : String(option.dropFirst(flag.count + 1))
+                } else { value = nil }
+                sessionID = nil
+                if !picksSession, let value,
+                   value.range(of: #"\Ases_[a-zA-Z0-9_-]+\z"#, options: .regularExpression) != nil {
+                    sessionID = "opencode2:" + value
+                }
+                picksSession = true
+            } else {
+                remaining.append(option)
+                if ["--server", "--prompt", "--log-level"].contains(option), let value = args.popFirst() { remaining.append(value) }
+            }
         }
     }
 }

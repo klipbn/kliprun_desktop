@@ -16,7 +16,7 @@ function FacetPicker({ label, options, selected, onChange, display = readable }:
     <div className="stats-facet-popover">
       <label className="stats-search"><Search size={14} /><input aria-label={`Search: ${label}`} value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search…" /></label>
       <div className="stats-facet-options">
-        {values.length ? values.map((value) => <label key={value} title={value} className="stats-facet-option"><input type="checkbox" checked={selected.includes(value)} onChange={() => onChange(toggleValue(selected, value))} /><span>{display(value)}</span>{selected.includes(value) && <Check size={13} />}</label>) : <span className="stats-muted stats-facet-empty">No matches</span>}
+        {values.length ? values.map((value) => <label key={value} title={label === "Source" ? display(value) : value} className="stats-facet-option"><input type="checkbox" checked={selected.includes(value)} onChange={() => onChange(toggleValue(selected, value))} /><span>{display(value)}</span>{selected.includes(value) && <Check size={13} />}</label>) : <span className="stats-muted stats-facet-empty">No matches</span>}
       </div>
       {selected.length > 0 && <button type="button" className="stats-facet-clear" onClick={() => onChange([])}>Clear selection</button>}
     </div>
@@ -45,6 +45,6 @@ export function FilterBar({ filters, preset, facets, onChange, onPreset, onReset
       {hasSelections && <span className="stats-filter-count">Filters applied</span>}
       <button type="button" className="stats-button stats-reset" onClick={onReset}><RotateCcw size={13} />Reset</button>
     </div>
-    {hasSelections && <div className="stats-selected-filters">{([["sources", sourceName], ["agents", readable], ["models", readable], ["projects", projectName]] as const).flatMap(([key, display]) => filters[key].map((value) => <button key={`${key}:${value}`} type="button" title={`Remove filter: ${value}`} onClick={() => onChange({ ...filters, [key]: filters[key].filter((v) => v !== value) })}>{display(value)} <span aria-hidden="true">×</span></button>))}</div>}
+    {hasSelections && <div className="stats-selected-filters">{([["sources", sourceName], ["agents", readable], ["models", readable], ["projects", projectName]] as const).flatMap(([key, display]) => filters[key].map((value) => <button key={`${key}:${value}`} type="button" title={`Remove filter: ${key === "sources" ? display(value) : value}`} onClick={() => onChange({ ...filters, [key]: filters[key].filter((v) => v !== value) })}>{display(value)} <span aria-hidden="true">×</span></button>))}</div>}
   </section>;
 }

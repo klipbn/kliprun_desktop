@@ -79,7 +79,7 @@ export function commandExecutable(command: string): string {
 }
 
 export type CommandRunner = (command: string[]) => Promise<string | null>;
-export interface OpenCodeTuiProcess { pid: string; cwd: string | null; major: number | null }
+export interface OpenCodeTuiProcess { pid: string; cwd: string | null; major: number | null; sessionID: string | null }
 
 /**
  * Interactive OpenCode processes with their working directory and major
@@ -122,7 +122,9 @@ export async function scanOpenCodeTuis(versionProbe: OpenCodeVersionProbe = prob
     const files = found.get(pid);
     // A process that exited between ps and lsof has no directory to report.
     if (!files?.cwd) continue;
-    processes.push({ pid, cwd: files.cwd, major: await versionProbe(files.image ?? commandExecutable(command)) });
+    // Embedded tabs put --session first. Later command text may be part of a quoted prompt.
+    const sessionID = /^\S+\s+(?:--session|-s)(?:=|\s+)(ses_[A-Za-z0-9_-]+)(?:\s|$)/.exec(command)?.[1] ?? null;
+    processes.push({ pid, cwd: files.cwd, sessionID, major: await versionProbe(files.image ?? commandExecutable(command)) });
   }
   return processes;
 }

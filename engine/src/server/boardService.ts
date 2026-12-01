@@ -215,7 +215,7 @@ export class BoardService {
     const visit = (card: CardPayload) => { visible.add(card.session_id); card.children.forEach(visit); };
     for (const key of COLUMNS) board.columns[key].cards.forEach(visit);
     const openCode = exactTerminalLinks(this.lastLiveness?.sessionPids ?? new Map(), [], []);
-    return [...openCode, ...this.codex.terminalLinks(), ...this.claude.terminalLinks(), ...this.antigravity.terminalLinks()].filter(link => visible.has(link.session_id));
+    return [...openCode, ...(this.openCode2?.terminalLinks() ?? []), ...this.codex.terminalLinks(), ...this.claude.terminalLinks(), ...this.antigravity.terminalLinks()].filter(link => visible.has(link.session_id));
   }
 
   selectCodexTerminalSession(pid: number, sessionId: string | null, generation: string): boolean {
@@ -274,7 +274,7 @@ export class BoardService {
         ...openCodeHistory.map(card => ({ session_id: card.sessionId, source: "opencode" as const, parent_id: card.parent_id ?? null, title: card.title ?? "Session", directory: card.directory, agent: card.agent ?? null, model: card.model ?? null })),
         ...codexSessions.map(card => ({ session_id: card.session_id, source: "codex" as const, parent_id: card.parent_id, title: card.title, directory: card.directory, agent: card.agent?.name ?? null, model: this.codex.usageModel(card) })),
         ...claudeSessions.map(card => ({ session_id: card.session_id, source: "claude" as const, parent_id: card.parent_id, title: card.title, directory: card.directory, agent: card.agent?.name ?? null, model: card.model_ref })),
-        ...openCode2Sessions.map(card => ({ session_id: card.session_id, source: "opencode2" as const, parent_id: card.parent_id, title: card.title, directory: card.directory, agent: card.agent?.name ?? null, model: card.model_ref })),
+        ...openCode2Sessions.map(card => ({ session_id: card.session_id, source: "opencode" as const, parent_id: card.parent_id, title: card.title, directory: card.directory, agent: card.agent?.name ?? null, model: card.model_ref })),
         ...antigravitySessions.map(card => ({ session_id: card.session_id, source: card.source, parent_id: card.parent_id, title: card.title, directory: card.directory, agent: card.agent?.name ?? null, model: card.model_ref })),
       ] });
       const data = combineBoard(this.engine.board(now), [...codex, ...claude, ...openCode2, ...antigravity], now);
@@ -297,7 +297,7 @@ export class BoardService {
 
   async getOpenCode2SessionDetail(sessionId: string): Promise<SessionDetailPayload> {
     this.getBoard();
-    if (!this.openCode2) return { source: "opencode2", session_id: sessionId, title: "", directory: "", branch: null,
+    if (!this.openCode2) return { source: "opencode", session_id: sessionId, title: "", directory: "", branch: null,
       repository_url: null, mrs: [], messages: [], models: [], kanban_history: [], exists: false };
     const detail = await this.openCode2.detail(sessionId);
     return { ...detail, kanban_history: this.history.get(sessionId, Date.now()) };
