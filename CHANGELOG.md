@@ -4,6 +4,16 @@ Notable changes to KlipRun Desktop are recorded here. Versions use [Semantic Ver
 
 ## [Unreleased]
 
+## [0.0.45] - 2026-12-01
+
+### Changed
+
+- Consolidate OpenCode launch actions, agent settings, history filters and statistics under **OpenCode**. Retain saved session links and count migrated tasks and messages once. Usage and Statistics combine both names even while an older copy is writing history.
+
+### Fixed
+
+- Select the matching OpenCode terminal tab when clicking a Kanban card or Office character, including multiple sessions launched from one project.
+
 ## [0.0.44] - 2026-11-25
 
 ### Added
