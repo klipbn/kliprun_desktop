@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { ArrowDown, ArrowUp, Check, ChevronsDownUp, FileDiff, FileText, FolderOpen, GitBranch, GitCommitHorizontal, History, Loader2, Minus, RefreshCw, X } from "lucide-react";
-import type { GitAction, GitCommit, GitCommitDetail, GitCommitFile, GitDiff, GitDiffMode, GitFileAction, GitFileList, GitHistory, GitStatus } from "@shared/git";
+import type { FilesFolder, GitAction, GitCommit, GitCommitDetail, GitCommitFile, GitDiff, GitDiffMode, GitFileAction, GitFileList, GitHistory, GitStatus } from "@shared/git";
 import { gitRepository, saveGitRepository, hasDesktopBridge, notifyNativeAction, observeNativeRepository } from "../nativeBridge";
 import { Counts, FileTree } from "./FileTree";
 import { isFileDirty } from "./fileTabs";
@@ -13,12 +13,11 @@ import { PanelHeightResizer } from "./PanelHeightResizer";
 import { BranchPicker } from "./BranchPicker";
 import { ChangeViewSettings } from "./ChangeViewSettings";
 import { groupChangeFiles } from "./changeView";
-import { hasRepositoryWorkspace, loadChangeView, saveChangeView, saveRepositoryWorkspace } from "./workspaceState";
+import { loadFolderLists, rememberFolder, toggleFolderPin, loadChangeView, saveChangeView } from "./workspaceState";
 import { useRepositoryWorkspace } from "./useRepositoryWorkspace";
 import { resizedDetailsWidth } from "../components/detailsSizing";
-import { RecentSessionFilter } from "../components/RecentSessionFilter";
+import { FolderToolbar } from "./FolderToolbar";
 import { gitRequest, useGitRequest } from "./useGitRequest";
-import { loadGitRepositories } from "./repositoryDiscovery";
 import "./git.css";
 
 const commitDrafts = new Map<string, string>();
@@ -27,13 +26,21 @@ function nameOf(path: string) { return path.split("/").filter(Boolean).at(-1) ??
 function endpoint(name: string, directory: string, parameters: Record<string, string> = {}) { return `/api/git/${name}?${new URLSearchParams({ directory, ...parameters })}`; }
 type Selection = { path: string; mode: GitDiffMode; revision?: string };
 
-export default function Git({ directories, sessionId, sessionDirectory }: { directories: string[]; sessionId: string | null; sessionDirectory: string | null }) {
-  const [directory, setDirectory] = useState(() => sessionDirectory ?? (sessionId ? "" : gitRepository()) ?? "");
-  const [followingSession, setFollowingSession] = useState(!!sessionId);
-  const lastSession = useRef({ id: sessionId, directory: sessionDirectory });
+export default function Git() {
+  const [pickedPath, setPickedPath] = useState(() => gitRepository() ?? "");
+  const [lists, setLists] = useState(loadFolderLists);
   const [refresh, setRefresh] = useState(0);
+  const folderRequest = useGitRequest<FilesFolder>(pickedPath ? endpoint("folder", pickedPath) : null, refresh);
+  const folder = folderRequest.data;
+  const directory = folder?.root ?? "";
+  const repository = folder?.repository && !folderRequest.error;
+  useEffect(() => {
+    if (!directory) return;
+    if (gitRepository() !== directory) saveGitRepository(directory);
+    setLists(rememberFolder(directory));
+  }, [directory]);
   const [workspace, updateWorkspace] = useRepositoryWorkspace(directory);
-  const tab = workspace.tab;
+  const tab = repository ? workspace.tab : "files";
   const setTab = (tab: typeof workspace.tab) => updateWorkspace({ tab });
   const [changeView, setChangeView] = useState(loadChangeView);
   useEffect(() => { saveChangeView(changeView); }, [changeView]);
@@ -61,7 +68,7 @@ export default function Git({ directories, sessionId, sessionDirectory }: { dire
   function stopResize() { resizeDrag.current = null; setResizing(false); }
   const [historySelection, setHistorySelection] = useState<Selection | null>(null);
   const [historyDiffClosed, setHistoryDiffClosed] = useState(false);
-  const selection: Selection | null = tab === "history" ? historySelection : workspace.selection;
+  const selection: Selection | null = tab === "history" ? historySelection : tab === "changes" ? workspace.selection : null;
   const diffClosed = tab === "history" ? historyDiffClosed : workspace.diffClosed;
   function setSelection(value: Selection | null) {
     if (tab === "history") setHistorySelection(value);
@@ -75,7 +82,7 @@ export default function Git({ directories, sessionId, sessionDirectory }: { dire
   function toggleChangeFolder(key: string, open: boolean) {
     updateWorkspace(previous => ({ changeFolders: { ...previous.changeFolders, [key]: open } }));
   }
-  const documents = useFileTabs(directory, () => setRefresh(value => value + 1));
+  const documents = useFileTabs(directory, tab === "files", () => setRefresh(value => value + 1));
   const documentTabs = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (tab === "files") documentTabs.current?.querySelector("[aria-selected=true]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -128,8 +135,12 @@ export default function Git({ directories, sessionId, sessionDirectory }: { dire
     return () => window.removeEventListener("beforeunload", beforeUnload);
   }, [dirty]);
   const [commitHash, setCommitHash] = useState<string | null>(null);
-  const [message, setMessage] = useState(() => commitDrafts.get(directory) ?? "");
-  useEffect(() => { commitDrafts.set(directory, message); }, [directory, message]);
+  const [draft, setDraft] = useState({ directory, text: commitDrafts.get(directory) ?? "" });
+  const message = draft.directory === directory ? draft.text : commitDrafts.get(directory) ?? "";
+  function setMessage(text: string) {
+    if (text) commitDrafts.set(directory, text); else commitDrafts.delete(directory);
+    setDraft({ directory, text });
+  }
   const [busy, setBusy] = useState<string | null>(null);
   const busyRef = useRef(false);
   const workspaceBusy = !!busy || savingFiles;
@@ -148,23 +159,19 @@ export default function Git({ directories, sessionId, sessionDirectory }: { dire
   const mounted = useRef(true);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
 
-  const candidates = [...new Set([...directories, ...(directory ? [directory] : [])])].slice(0, 100).sort();
-  const repositoryUrl = `/api/git/repositories?${new URLSearchParams(candidates.map(value => ["directory", value]))}`;
-  const repositories = useGitRequest<{ repositories: string[] }>(repositoryUrl, refresh, 0, loadGitRepositories);
-  const statusRequest = useGitRequest<GitStatus>(directory ? endpoint("status", directory) : null, refresh, busy ? 0 : 5000);
+  const statusRequest = useGitRequest<GitStatus>(repository ? endpoint("status", directory) : null, refresh, busy ? 0 : 5000);
   const status = statusRequest.error ? null : statusRequest.data;
-  useEffect(() => { if (tab === "files" && status) documents.refreshActive(); }, [statusRequest.data, tab, documents.activeId]);
-  const filesRequest = useGitRequest<GitFileList>(directory && status && tab === "files" ? endpoint("files", directory) : null, refresh);
+  useEffect(() => { if (tab === "files" && folder) documents.refreshActive(); }, [statusRequest.data, folder, tab, documents.activeId]);
+  const filesRequest = useGitRequest<GitFileList>(directory && !folderRequest.error && tab === "files" ? endpoint("files", directory) : null, refresh);
   const fileStatuses = useMemo(() => Object.fromEntries((status?.files ?? []).map(file => [file.path, `${file.index}${file.worktree}`])), [status?.files]);
   const activeRemote = status?.remote ?? "";
   const historyScope = `${directory}:${status?.head ?? ""}`;
   const historyRequest = useGitRequest<GitHistory>(directory && tab === "history" && status ? endpoint("history", directory, { skip: String(historyPage * 50), head: status.head ?? "" }) : null, refresh);
   const detailRequest = useGitRequest<GitCommitDetail>(directory && status && tab === "history" && commitHash ? endpoint("commit", directory, { revision: commitHash }) : null, refresh);
-  const diffRequest = useGitRequest<GitDiff>(directory && status && selection ? endpoint("diff", directory, { path: selection.path, mode: selection.mode, ...(selection.revision ? { revision: selection.revision } : {}) }) : null, refresh, selection?.mode !== "commit" && !busy ? 5000 : 0);
+  const diffRequest = useGitRequest<GitDiff>(tab !== "files" && directory && status && selection ? endpoint("diff", directory, { path: selection.path, mode: selection.mode, ...(selection.revision ? { revision: selection.revision } : {}) }) : null, refresh, selection?.mode !== "commit" && !busy ? 5000 : 0);
   const history = historyRows.scope === historyScope ? historyRows.rows : [];
   const chosenCommit = history.find(commit => commit.hash === commitHash);
   const commitBody = detailRequest.data?.message.split("\n").slice(1).join("\n").trim();
-  const availableRoots = [...new Set([...(repositories.data?.repositories ?? []), ...(directory ? [directory] : [])])];
 
   const groups = useMemo(() => {
     const files = status?.files ?? [];
@@ -180,41 +187,23 @@ export default function Git({ directories, sessionId, sessionDirectory }: { dire
   const displayGroups = useMemo(() => groupChangeFiles(changeEntries, changeView.groupBy), [changeEntries, changeView.groupBy]);
   const stagePaths = [...new Set(groups.slice(1).flatMap(group => group.files.map(file => file.path)))];
 
-  function chooseRepository(value: string, remember = true, fromSession = false) {
-    if (busyRef.current) return;
+  function chooseRepository(value: string) {
+    setShowManualDirectory(false);
+    if (value === directory || value === pickedPath) { setRefresh(value => value + 1); return; }
     navigate(() => {
-      commitDrafts.set(directory, message); setMessage(commitDrafts.get(value) ?? "");
-      if (!hasRepositoryWorkspace(value)) saveRepositoryWorkspace(value, { tab: fromSession ? "changes" : tab });
-      setDirectory(value); setHistorySelection(null); setHistoryDiffClosed(false); setCommitHash(null); setHistoryPage(0);
-      setFollowingSession(fromSession); setShowManualDirectory(false);
-      setOperationError(null); setNotice(null);
-      if (remember) saveGitRepository(value);
+      setPickedPath(value); setHistorySelection(null); setHistoryDiffClosed(false); setCommitHash(null); setHistoryPage(0);
+      setHistoryRows({ scope: "", rows: [] }); setOperationError(null); setNotice(null);
     });
   }
   const chooseRepositoryRef = useRef(chooseRepository); chooseRepositoryRef.current = chooseRepository;
   useEffect(() => observeNativeRepository(value => chooseRepositoryRef.current(value)), []);
   useEffect(() => {
-    if (lastSession.current.id === sessionId && lastSession.current.directory === sessionDirectory) return;
-    if (busyRef.current || savingFiles) return;
-    lastSession.current = { id: sessionId, directory: sessionDirectory };
-    chooseRepositoryRef.current(sessionDirectory ?? "", false, !!sessionId);
-  }, [sessionId, sessionDirectory, busy, savingFiles]);
-  useEffect(() => {
-    if (!directory && !sessionId && repositories.data?.repositories[0]) chooseRepositoryRef.current(repositories.data.repositories[0], false);
-  }, [directory, sessionId, repositories.data]);
-  useEffect(() => {
-    if (status && status.root !== directory && !busyRef.current) {
-      setMessage(commitDrafts.get(status.root) ?? message);
-      setDirectory(status.root);
-      saveGitRepository(status.root);
-    }
-  }, [status, directory, message]);
-  useEffect(() => {
-    if (statusRequest.error) { setSelection(null); setCommitHash(null); return; }
+    if (statusRequest.error) return;
     if (tab !== "changes" || !status || diffClosed) return;
     if (selection && groups.some(group => group.mode === selection.mode && group.files.some(file => file.path === selection.path))) return;
     const group = groups.find(group => group.files.length);
-    setSelection(group ? { path: group.files[0].path, mode: group.mode } : null);
+    if (group) setSelection({ path: group.files[0].path, mode: group.mode });
+    else if (selection) setSelection(null);
   }, [tab, status, statusRequest.error, groups, selection, diffClosed]);
   useEffect(() => { setHistoryPage(0); }, [historyScope]);
   useEffect(() => {
@@ -272,34 +261,40 @@ export default function Git({ directories, sessionId, sessionDirectory }: { dire
       if (mounted.current) { setBusy(null); setRefresh(value => value + 1); }
     }
   }
-  const noRepository = statusRequest.error === "This directory is not a Git working tree.";
-  const error = operationError ?? (noRepository ? null : statusRequest.error) ?? repositories.error;
+  async function initializeGit() {
+    if (!directory || busyRef.current) return;
+    busyRef.current = true; setBusy("Initializing Git"); setOperationError(null);
+    try {
+      await gitRequest("/api/git/init", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ directory }) });
+      if (mounted.current) setRefresh(value => value + 1);
+    } catch (error) {
+      if (mounted.current) setOperationError(error instanceof Error ? error.message : "Unable to initialize Git.");
+    } finally {
+      busyRef.current = false;
+      if (mounted.current) setBusy(null);
+    }
+  }
+  const error = operationError ?? folderRequest.error ?? statusRequest.error;
   const selectedFiles = detailRequest.data?.files ?? [];
-  const emptyState = statusRequest.error
-    ? { title: "Repository unavailable", detail: "Choose another folder or refresh to try again." }
-    : tab === "files" && status
-    ? { title: "Select a file to open", detail: "Browse files in this repository. Edit text, preview documents, and save locally." }
+  const emptyState = folderRequest.error || statusRequest.error && tab !== "files"
+    ? { title: "Folder unavailable", detail: "Choose another folder or refresh to try again." }
+    : tab === "files" && folder
+    ? { title: "Select a file to open", detail: "Choose a file in the tree to edit or preview it." }
     : tab === "history" && status
     ? { title: commitHash ? "Select a file to review its diff" : "Select a commit to review its diff", detail: "Choose a commit in History, then one of its files." }
     : status && status.files.length
     ? { title: "Select a file to review its diff", detail: "Choose a file in Changes to reopen its diff." }
     : status
     ? { title: "Working tree clean", detail: "No changes to review. Browse previous commits in History." }
-    : directory
-    ? { title: "Loading repository…", detail: "Reading the selected folder's Git changes." }
-    : { title: "Choose a session or repository", detail: "Git follows the selected session's project. Choose Folder… opens another existing repository." };
+    : pickedPath
+    ? { title: "Opening folder…", detail: pickedPath }
+    : { title: "Open a folder", detail: "Choose a folder to browse its files." };
 
   return <main className="git-workspace" data-testid="git-workspace">
-    <div className="git-toolbar">
-      <GitBranch size={14} className="git-toolbar-icon" aria-hidden="true" />
-      <div className="git-repository-picker"><RecentSessionFilter
-        name="Repository" value={directory} disabled={workspaceBusy} onChange={value => chooseRepository(value)} searchable placement="viewport" searchSubject="repositories"
-        options={[...(!directory ? [{ value: "", label: "Choose a session or folder" }] : []), ...availableRoots.map(root => ({ value: root, label: noRepository && root === directory ? "No Git repository" : nameOf(root), path: root }))]} />
-      </div>
-      <button type="button" className="git-button git-toolbar-action" disabled={workspaceBusy} aria-label="Choose Folder…" title="Choose a repository folder" onClick={() => { if (hasDesktopBridge()) notifyNativeAction("open-repository"); else setShowManualDirectory(value => !value); }}><FolderOpen size={14} /></button>
-      <button type="button" className="git-button git-refresh" disabled={workspaceBusy} onClick={() => setRefresh(value => value + 1)} title="Refresh repository" aria-label="Refresh repository"><RefreshCw size={14} className={statusRequest.pending ? "animate-spin" : ""} /></button>
-    </div>
-    {showManualDirectory && !hasDesktopBridge() && <form className="git-manual-path" onSubmit={event => { event.preventDefault(); if (manualDirectory.trim()) chooseRepository(manualDirectory.trim()); }}><input autoFocus id="git-manual-directory" aria-label="Repository directory" placeholder="Absolute path to an existing Git repository" value={manualDirectory} onChange={event => setManualDirectory(event.target.value)} /><button className="git-button" disabled={workspaceBusy || !manualDirectory.trim()}>Open</button></form>}
+    <FolderToolbar directory={directory || pickedPath} available={!!folder && !folderRequest.error} lists={lists} disabled={workspaceBusy} loading={folderRequest.pending}
+      onChoose={chooseRepository} onPin={() => setLists(toggleFolderPin(directory || pickedPath))} onRefresh={() => setRefresh(value => value + 1)}
+      onOpen={() => { if (hasDesktopBridge()) notifyNativeAction("open-repository"); else setShowManualDirectory(value => !value); }} />
+    {showManualDirectory && !hasDesktopBridge() && <form className="git-manual-path" onSubmit={event => { event.preventDefault(); if (manualDirectory.trim()) chooseRepository(manualDirectory.trim()); }}><input autoFocus id="git-manual-directory" aria-label="Folder path" placeholder="Absolute folder path" value={manualDirectory} onChange={event => setManualDirectory(event.target.value)} /><button className="git-button" disabled={workspaceBusy || !manualDirectory.trim()}>Open</button></form>}
     {(error || busy) && <div className={`git-feedback ${error ? "is-error" : ""}`} role={error ? "alert" : "status"}>
       {busy ? <><Loader2 size={14} className="animate-spin" />{busy}…</> : error}
       {!busy && operationError && <button type="button" aria-label="Dismiss notification" onClick={() => setOperationError(null)}><X size={14} /></button>}
@@ -323,21 +318,20 @@ export default function Git({ directories, sessionId, sessionDirectory }: { dire
             <button type="button" className="git-document-close" aria-label={`Close ${document.path}`} title="Close file" disabled={document.saving} onClick={() => closeFile(document.id)}><X size={13} /></button>
           </div>)}
         </div>}
-        {(tab !== "files" || !activeDocument) && <div className="git-diff-heading">{tab === "files" ? <FileText size={14} /> : <FileDiff size={16} />}<strong title={tab === "files" ? filePath ?? undefined : selection?.path}>{tab === "files" ? filePath?.split("/").join(" / ") ?? "Repository files" : selection?.path ?? "Review your changes"}</strong>
+        {(tab !== "files" || !activeDocument) && <div className="git-diff-heading">{tab === "files" ? <FileText size={14} /> : <FileDiff size={16} />}<strong title={tab === "files" ? filePath ?? undefined : selection?.path}>{tab === "files" ? filePath?.split("/").join(" / ") ?? "Files" : selection?.path ?? "Review your changes"}</strong>
           {tab !== "files" && selection && <><span className="git-badge">{selection.mode === "commit" ? selection.revision?.slice(0, 7) : selection.mode === "staged" ? "Staged" : "Working tree"}</span>
             <button type="button" className="git-close-file" aria-label="Close diff" title="Close diff" disabled={workspaceBusy} onClick={() => { setSelection(null); setDiffClosed(true); }}><X size={16} /></button></>}
         </div>}
         {documents.tabs.map(document => <div key={document.id} id={`git-document-panel-${document.id}`} role="tabpanel" aria-labelledby={`git-document-tab-${document.id}`} className="git-document-view" hidden={tab !== "files" || document.id !== documents.activeId}>
           {document.loading ? <div className="git-empty"><Loader2 className="animate-spin" /><span>Loading file…</span></div>
-            : document.file ? <RepositoryFileEditor path={document.path} directory={directory} head={status?.head} refresh={refresh} active={tab === "files" && document.id === documents.activeId} content={document.file.draft} savedContent={document.file.content} saving={document.saving || !!busy} error={document.error} savedAt={document.savedAt} onChange={content => documents.edit(document.id, content)} onSave={() => void documents.save(document.id)} />
+            : document.file ? <RepositoryFileEditor path={document.path} directory={repository ? directory : undefined} head={status?.head} refresh={refresh} active={tab === "files" && document.id === documents.activeId} content={document.file.draft} savedContent={document.file.content} saving={document.saving || !!busy} error={document.error} savedAt={document.savedAt} onChange={content => documents.edit(document.id, content)} onSave={() => void documents.save(document.id)} />
             : <div className="git-empty" role="alert"><strong>Unable to open file</strong><span>{document.error}</span></div>}
         </div>)}
         {tab === "history" && commitHash && <div className="git-commit-detail" title="Changes compared with the first parent; initial commits show all added files."><GitCommitHorizontal size={14} /><div><strong>{chosenCommit?.subject ?? commitHash.slice(0, 7)}</strong><p><code title={commitHash}>{commitHash.slice(0, 7)}</code>{chosenCommit ? ` · ${chosenCommit.author} · ${new Date(chosenCommit.date).toLocaleString()}` : ""}</p>{commitBody && <details><summary>Commit message</summary><pre>{commitBody}</pre></details>}</div></div>}
-        {noRepository ? <div className="git-empty"><div className="git-empty-icon"><FolderOpen size={32} strokeWidth={1.3} /></div><strong>No Git repository</strong><span>{followingSession ? "This session's folder is not a Git working tree." : "The selected folder is not a Git working tree."} Choose Folder… opens an existing repository. It does not create one.</span></div>
-          : tab === "files" && activeDocument ? null
+        {tab === "files" && activeDocument ? null
           : diffRequest.error ? <div className="git-empty" role="alert"><strong>Unable to load diff</strong><span>{diffRequest.error}</span></div>
           : selection ? diffRequest.data ? <DiffView diff={diffRequest.data} /> : <div className="git-empty"><Loader2 className="animate-spin" /><span>Loading diff…</span></div>
-          : <div className="git-empty"><div className="git-empty-icon"><FileDiff size={32} strokeWidth={1.3} /></div><strong>{emptyState.title}</strong><span>{emptyState.detail}</span><div className="git-empty-hints"><span><span className="git-dot" />Changes</span><span><History size={13} />Commit history</span><span><GitBranch size={13} />Branches</span></div></div>}
+          : <div className="git-empty"><div className="git-empty-icon">{tab === "files" ? <FolderOpen size={32} strokeWidth={1.3} /> : <FileDiff size={32} strokeWidth={1.3} />}</div><strong>{emptyState.title}</strong><span>{emptyState.detail}</span></div>}
       </section>
       <aside ref={sidebar} className="git-sidebar" aria-label="Repository files, changes and history">
         <div className="git-panel-resizer" role="separator" aria-label="Resize Git panel" aria-orientation="vertical" tabIndex={0}
@@ -363,10 +357,10 @@ export default function Git({ directories, sessionId, sessionDirectory }: { dire
             event.preventDefault();
             setPanelWidth(resizedDetailsWidth(sidebar.current?.getBoundingClientRect().width ?? visibleWidth, 0, event.key === "ArrowLeft" ? -20 : 20, window.innerWidth));
           }} />
-        <div className="git-tabs" role="tablist" aria-label="Git view">
+        <div className="git-tabs" role="tablist" aria-label="Workspace view">
           <button id="git-files-tab" type="button" role="tab" aria-controls="git-sidebar-panel" aria-selected={tab === "files"} onClick={() => chooseTab("files")}><FolderOpen size={14} />Files</button>
-          <button id="git-changes-tab" type="button" role="tab" aria-controls="git-sidebar-panel" aria-selected={tab === "changes"} onClick={() => chooseTab("changes")}><FileDiff size={14} />Changes{status && <span>{status.files.length}</span>}</button>
-          <button id="git-history-tab" type="button" role="tab" aria-controls="git-sidebar-panel" aria-selected={tab === "history"} onClick={() => chooseTab("history")}><History size={14} />History</button>
+          {repository && <><button id="git-changes-tab" type="button" role="tab" aria-controls="git-sidebar-panel" aria-selected={tab === "changes"} onClick={() => chooseTab("changes")}><FileDiff size={14} />Changes{status && <span>{status.files.length}</span>}</button>
+          <button id="git-history-tab" type="button" role="tab" aria-controls="git-sidebar-panel" aria-selected={tab === "history"} onClick={() => chooseTab("history")}><History size={14} />History</button></>}
         </div>
         {tab === "changes" && <div className="git-changes-summary">
           <span className="git-changes-count">{status?.files.length ?? 0} files</span><Counts {...totals} />
@@ -382,10 +376,10 @@ export default function Git({ directories, sessionId, sessionDirectory }: { dire
           {tab === "files" ? <>
             {filesRequest.error && <p className="git-notice" role="alert">{filesRequest.error}</p>}
             {filesRequest.pending && !filesRequest.data ? <p className="git-history-loading"><Loader2 size={14} className="animate-spin" />Loading files…</p>
-              : filesRequest.data ? <RepositoryTree key={directory} root={directory} files={filesRequest.data.files} directories={filesRequest.data.directories} ignored={filesRequest.data.ignored} trackedDirectories={filesRequest.data.trackedDirectories} nextOffset={filesRequest.data.nextOffset} refresh={refresh} statuses={fileStatuses} selected={filePath} onSelect={openFile} disabled={workspaceBusy}
+              : filesRequest.data ? <RepositoryTree key={directory} root={directory} repository={!!repository} files={filesRequest.data.files} directories={filesRequest.data.directories} ignored={filesRequest.data.ignored} trackedDirectories={filesRequest.data.trackedDirectories} nextOffset={filesRequest.data.nextOffset} refresh={refresh} statuses={fileStatuses} selected={filePath} onSelect={openFile} disabled={workspaceBusy}
                 onMove={(path, destination) => requestFileAction({ action: "move", path, destination })} onRename={path => setRenaming({ path, name: nameOf(path) })}
-                onIgnore={path => requestFileAction({ action: "ignore", path })} onError={setOperationError} />
-              : <div className="git-empty git-sidebar-empty"><FolderOpen size={26} /><strong>No files to display</strong><span>Choose a repository to browse its files.</span></div>}
+                onIgnore={repository ? path => requestFileAction({ action: "ignore", path }) : undefined} onError={setOperationError} />
+              : <div className="git-empty git-sidebar-empty"><FolderOpen size={26} /><strong>No files to display</strong><span>Open a folder to browse its files.</span></div>}
           </> : tab === "changes" ? <>
             {displayGroups.map(group => {
               const tree = <FileTree files={group.files} selected={selection?.path ?? null} selectedMode={selection?.mode === "staged" ? "staged" : "unstaged"}
@@ -404,7 +398,7 @@ export default function Git({ directories, sessionId, sessionDirectory }: { dire
                 </span></summary>{tree}
               </details>;
             })}
-            {!status?.files.length && <div className="git-empty git-sidebar-empty">{statusRequest.pending && !status ? <Loader2 className="animate-spin" /> : <Check size={26} strokeWidth={1.4} />}<strong>{status ? "Working tree clean" : noRepository ? "No files to display" : statusRequest.error ? "Repository unavailable" : directory ? "Loading repository…" : "No repository selected"}</strong><span>{status ? "No changes to commit." : statusRequest.error ? "Choose a folder containing a Git repository." : "Choose a session or folder to get started."}</span></div>}
+            {!status?.files.length && <div className="git-empty git-sidebar-empty">{statusRequest.pending && !status ? <Loader2 className="animate-spin" /> : <Check size={26} strokeWidth={1.4} />}<strong>{status ? "Working tree clean" : statusRequest.error ? "Repository unavailable" : directory ? "Loading repository…" : "No repository selected"}</strong><span>{status ? "No changes to commit." : statusRequest.error ? "Choose a folder containing a Git repository." : "Open a folder to get started."}</span></div>}
           </> : <>
             {historyRequest.error && <p className="git-notice" role="alert">{historyRequest.error}</p>}
             <HistoryList key={directory} commits={history} selected={commitHash} onSelect={chooseCommit} />
@@ -420,14 +414,17 @@ export default function Git({ directories, sessionId, sessionDirectory }: { dire
           <FileTree files={selectedFiles} selected={selection?.path ?? null} disabled={workspaceBusy} view="list" onSelect={path => { setDiffClosed(false); setSelection({ path, mode: "commit", revision: commitHash }); }} />
         </section></>}
 
-        <div className="git-remote-controls">
+        {folder && !folder.repository && !folderRequest.error && <div className="git-remote-controls">
+          <button type="button" className="git-button" disabled={workspaceBusy} onClick={() => void initializeGit()}><GitBranch size={14} />Initialize Git repository</button>
+        </div>}
+        {repository && <div className="git-remote-controls">
           <BranchPicker key={directory} status={status} disabled={workspaceBusy}
             onSwitch={branch => navigate(() => { documents.clear(); void execute({ action: "switch-branch", branch }, "Switch branch"); })}
             onCreate={branch => navigate(() => { documents.clear(); void execute({ action: "create-branch", branch }, "Create branch"); })} />
           <button type="button" className="git-button" disabled={workspaceBusy || !status?.remotes.length} onClick={() => void execute({ action: "fetch", remote: activeRemote }, "Fetch")}><RefreshCw size={13} />Fetch</button>
           <button type="button" className="git-button" disabled={workspaceBusy || !status?.upstream || !status?.branch} onClick={() => navigate(() => { documents.clear(); void execute({ action: "pull" }, "Pull"); })}><ArrowDown size={13} />Pull</button>
           <button type="button" className="git-button" disabled={workspaceBusy || !status?.remotes.length || !status.branch || status.unborn} onClick={() => void execute({ action: "push", remote: activeRemote }, status?.upstream ? "Push" : "Publish branch")}><ArrowUp size={13} />{status?.upstream ? "Push" : "Publish"}</button>
-        </div>
+        </div>}
         {tab === "changes" && <>
           <PanelHeightResizer label="Resize commit message" storageKey="kliprun.git.commit-height" minimum={48} target={commitMessage} remaining={sidebarContent} container={sidebar} />
           <form className="git-commit-form" onSubmit={event => { event.preventDefault(); if (status && groups[0].files.length && message.trim()) void execute({ action: "commit", message }, "Commit"); }}>

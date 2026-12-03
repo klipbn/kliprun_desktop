@@ -13,8 +13,8 @@ async (page, directory = "docs/screenshots", base = "http://127.0.0.1:18796") =>
     await page.locator(".git-diff-heading").getByText("src/api/search.ts", { exact: true }).waitFor();
     await page.locator(".git-diff").waitFor();
     await page.screenshot({ path: `${directory}/git-changes.png`, animations: "disabled" });
-    await page.getByRole("button", { name: "Repository", exact: true }).click();
-    await page.getByRole("searchbox", { name: "Search repositories", exact: true }).waitFor();
+    await page.getByRole("button", { name: "Recent", exact: true }).click();
+    await page.getByRole("searchbox", { name: "Search folders", exact: true }).waitFor();
     await page.screenshot({ path: `${directory}/git-repository.png`, animations: "disabled" });
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Changes view settings", exact: true }).click();

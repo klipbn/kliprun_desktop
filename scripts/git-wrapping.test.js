@@ -23,7 +23,7 @@ async (page, base = "http://127.0.0.1:18796") => {
   try {
     for (const width of [1440, 900, 500]) {
       await page.setViewportSize({ width, height: 900 }); await page.goto(`${base}/git`);
-      await page.getByRole("button", { name: "Repository", exact: true }).click();
+      await page.getByRole("button", { name: "Recent", exact: true }).click();
       await page.getByRole("option").filter({ hasText: "atlas" }).click();
       // Git opens on Files by default; the wrapped diff is under Changes.
       await page.getByRole("tab", { name: /^Changes/ }).click();

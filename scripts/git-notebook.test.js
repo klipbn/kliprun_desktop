@@ -24,7 +24,7 @@ async (page, base = "http://127.0.0.1:18796") => {
   try {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`${base}/git`);
-    await page.getByRole("button", { name: "Repository", exact: true }).click();
+    await page.getByRole("button", { name: "Recent", exact: true }).click();
     await page.getByRole("option").filter({ hasText: "atlas" }).click();
     await page.getByRole("tab", { name: "Files", exact: true }).click();
     // Folders load lazily, so open the notebooks folder before choosing the file.

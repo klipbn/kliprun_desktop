@@ -3,9 +3,9 @@ import { loadRepositoryWorkspace, saveRepositoryWorkspace, type RepositoryWorksp
 
 export function useRepositoryWorkspace(directory: string) {
   const [state, setState] = useState(() => ({ directory, value: loadRepositoryWorkspace(directory) }));
-  const value = state.directory === directory ? state.value : loadRepositoryWorkspace(directory);
+  if (state.directory !== directory) setState({ directory, value: loadRepositoryWorkspace(directory) });
   function update(patch: Partial<RepositoryWorkspace> | ((previous: RepositoryWorkspace) => Partial<RepositoryWorkspace>)) {
     setState({ directory, value: saveRepositoryWorkspace(directory, patch) });
   }
-  return [value, update] as const;
+  return [state.value, update] as const;
 }

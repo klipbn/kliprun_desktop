@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ListTree, ArrowDownToLine, BarChart3, Building2, Columns3, Folder, Gauge, GitBranch, PanelRightOpen, PanelTopClose, PanelTopOpen, Settings2, SquareTerminal } from "lucide-react";
+import { ListTree, ArrowDownToLine, BarChart3, Building2, Columns3, Folder, Gauge, FolderOpen, PanelRightOpen, PanelTopClose, PanelTopOpen, Settings2, SquareTerminal } from "lucide-react";
 import type { CardPayload, ColumnKey } from "@shared/types";
 import { sessionCards } from "@shared/readTracker";
 import { linkedSessionId } from "@shared/sessionLink";
@@ -75,7 +75,6 @@ export default function App() {
   const { isRead, counts, markRead } = useReadTracker(board);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [boardDetailsHidden, setBoardDetailsHidden] = useState(false);
-  const [recentSelection, setRecentSelection] = useState<{ id: string; directory: string } | null>(null);
   const [priorities, setPriorities] = useState(loadCardPriorities);
   const [cardOrder, setCardOrder] = useState(loadCardOrder);
   const [workspace, setWorkspace] = useState(loadWorkspace);
@@ -104,9 +103,6 @@ export default function App() {
     ...(board ? sessionCards(Object.values(board.columns).flatMap(column => column.cards)).map(card => card.directory) : []),
     ...(recent.data?.sessions.map(session => session.directory) ?? []),
   ])].filter(Boolean), [board, recent.data]);
-  const gitSessionDirectory = (selectedId && board ? findCard(board, selectedId)?.directory : null)
-    ?? recent.data?.sessions.find(session => session.id === selectedId)?.directory
-    ?? (recentSelection?.id === selectedId ? recentSelection.directory : null);
   const catalogCards = useMemo(() => new Map(board ? sessionCards(Object.values(board.columns).flatMap(column => column.cards)).map(card => [card.session_id, card]) : []), [board]);
   const catalogSessions = useMemo(() => {
     const rows = new Map((recent.data?.sessions ?? []).map(session => [session.id, session]));
@@ -319,7 +315,7 @@ export default function App() {
               { id: "kanban", label: "Kanban", page: "board", icon: Columns3, shortcut: 2, onClick: backToBoard },
               { id: "orchestrator", label: "Orchestrator", page: "orchestrator", icon: ListTree, shortcut: 3, onClick: () => openOrchestrator() },
               { id: "office", label: "Office", page: "office", icon: Building2, shortcut: 4, onClick: page === "office" ? backToBoard : openOffice },
-              { id: "git", label: "Git", page: "git", icon: GitBranch, shortcut: 5, onClick: openGit },
+              { id: "git", label: "Files", page: "git", icon: FolderOpen, shortcut: 5, onClick: openGit },
               { id: "usage", label: "Usage", page: "usage", icon: Gauge, shortcut: 6, onClick: page === "usage" ? backToBoard : openUsage },
               { id: "statistics", label: "Statistics", page: "stats", icon: BarChart3, shortcut: 7, onClick: showStatistics ? backToBoard : openStatistics },
             ].map(item => <button key={item.id} type="button" onClick={item.onClick} aria-label={item.label}
@@ -358,8 +354,8 @@ export default function App() {
         <Suspense fallback={<div className="p-4 text-text-secondary">Loading sessions…</div>}>
           <Sessions workspace={workspace} onWorkspaceChange={setWorkspace} menuRequest={sessionMenuRequest} onMenuRequestHandled={() => setSessionMenuRequest(null)} sessions={catalogSessions} cards={catalogCards} pending={recent.pending} error={recent.error} selectedId={selectedId}
             onRetry={() => setCatalogRefresh(value => value + 1)}
-            onSelect={(id, directory) => { setRecentSelection({ id, directory }); select(id); }}
-            onResume={desktop ? (id, directory) => { setRecentSelection({ id, directory }); notifyNativeResume(id); } : undefined} />
+            onSelect={select}
+            onResume={desktop ? id => notifyNativeResume(id) : undefined} />
         </Suspense>
         {selectedId && <DetailsPanel sessionId={selectedId} onClose={closeDetails} />}
       </main>}
@@ -372,8 +368,8 @@ export default function App() {
         <Workflow directories={gitDirectories} onGit={openGit} />
       </Suspense>}
 
-      {page === "git" && <Suspense fallback={<div className="flex-1 flex items-center justify-center text-text-secondary">Loading Git…</div>}>
-        <Git directories={gitDirectories} sessionId={selectedId} sessionDirectory={gitSessionDirectory} />
+      {page === "git" && <Suspense fallback={<div className="flex-1 flex items-center justify-center text-text-secondary">Loading files…</div>}>
+        <Git />
       </Suspense>}
 
       {showStatistics && (

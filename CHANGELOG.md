@@ -4,6 +4,17 @@ Notable changes to KlipRun Desktop are recorded here. Versions use [Semantic Ver
 
 ## [Unreleased]
 
+## [0.0.47] - 2026-12-03
+
+### Changed
+
+- Files (Control+5) remembers the last opened folder independently of session selection. Recent lists the last 15 folders. Pin folders in the toolbar or switch between them in the compact Pinned menu.
+- Browse and edit ordinary folders, then initialize a Git repository in place when you need version control.
+
+### Fixed
+
+- File names use the full width of the Files sidebar as you drag its divider.
+
 ## [0.0.46] - 2026-12-03
 
 ### Added

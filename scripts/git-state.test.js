@@ -75,7 +75,7 @@ async (page, base = "http://127.0.0.1:18816") => {
     await returnToGit(); await editor("src/search.py").waitFor();
     check(await page.getByRole("textbox", { name: "Filter files", exact: true }).inputValue() === "search.py", "Returning to Git cleared the Files filter");
     async function repository(name) {
-      await page.getByRole("button", { name: "Repository", exact: true }).click();
+      await page.getByRole("button", { name: "Recent", exact: true }).click();
       await page.getByRole("option").filter({ hasText: name }).click();
     }
     await repository("aurora");
@@ -92,7 +92,7 @@ async (page, base = "http://127.0.0.1:18816") => {
     check(openCount === 2, "Opening a folder also opened unrelated folders");
     await returnToGit();
     check(await panel.locator("details[open]").count() === openCount, "Returning to Git lost individually expanded folders");
-    await Promise.all([page.waitForResponse(response => response.url().includes("/api/git/status?")), page.getByRole("button", { name: "Refresh repository", exact: true }).click()]);
+    await Promise.all([page.waitForResponse(response => response.url().includes("/api/git/status?")), page.getByRole("button", { name: "Refresh folder", exact: true }).click()]);
     check(await panel.locator("details[open]").count() === openCount, "Refreshing Git reset folder expansion");
     check(!errors.length, errors.join("; "));
     return { changesCollapse: true, individualFolders: true, filesCollapse: true, fileFilter: true, repositoryIsolation: true, openFiles: true, activeFile: true, selectedDiff: true, closedDiff: true, nativeRestore: true, layouts: 3 };

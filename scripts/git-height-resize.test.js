@@ -16,7 +16,7 @@ async (page, base = "http://127.0.0.1:18796") => {
     await page.setViewportSize({ width: 1440, height: 900 }); await page.goto(`${base}/git`);
     await page.evaluate(() => { localStorage.removeItem("kliprun.git.commit-height"); localStorage.removeItem("kliprun.git.changed-files-height"); });
     await page.reload();
-    await page.getByRole("button", { name: "Repository", exact: true }).click();
+    await page.getByRole("button", { name: "Recent", exact: true }).click();
     await page.getByRole("option").filter({ hasText: "atlas" }).click();
     const commitHandle = page.getByRole("separator", { name: "Resize commit message", exact: true });
     check(await commitHandle.count() === 1, "Commit message has no height divider");

@@ -1,36 +1,34 @@
-// Playwright callback against the fixture-only preview; reproduces Bun's real HTTP header limit.
+// Playwright callback against the fixture-only preview; verifies that large session histories generate no workspace discovery.
 async (page, base = "http://127.0.0.1:18796") => {
   const context = await page.context().browser().newContext(); page = await context.newPage(); page.setDefaultTimeout(5000);
   const response = await page.request.get(`${base}/api/session-catalog`);
   const seed = await response.json();
   const projects = Array.from({ length: 100 }, (_, index) => `/Users/demo/Projects/archives/${String(index).padStart(3, "0")}-${"project".repeat(19)}/worktrees/session`);
   const assert = (condition, message) => { if (!condition) throw new Error(message); };
-  await context.addInitScript(() => {
-    window.kliprunGitRepository = "/Users/demo/Projects/atlas";
-    window.__repositoryRequests = [];
-    const originalFetch = window.fetch.bind(window);
-    window.fetch = async (input, options) => {
-      const response = await originalFetch(input, options);
-      const url = new URL(typeof input === "string" ? input : input.url, location.href);
-      if (url.pathname === "/api/git/repositories") window.__repositoryRequests.push({ url: url.href, status: response.status });
-      return response;
-    };
+  const requests = [];
+  page.on("request", request => {
+    const url = new URL(request.url());
+    if (url.pathname.startsWith("/api/git/")) requests.push(url);
   });
+  const active = "/Users/demo/Projects/atlas";
+  await context.addInitScript(({ active, projects }) => {
+    window.kliprunGitRepository = active;
+    window.kliprunGitWorkspace = { version: 1, folders: { recent: [active, "/Users/demo/Projects/aurora"], pinned: projects },
+      repositories: { [active]: { tab: "changes" } } };
+  }, { active, projects });
   await page.route(`${base}/api/session-catalog`, route => route.fulfill({ json: { ...seed, sessions: [...seed.sessions, ...projects.map((directory, i) => ({ ...seed.sessions[0], id: `ses_demo_discovery_${i}`, directory }))] } }));
   try {
     await page.setViewportSize({ width: 1440, height: 900 }); await page.goto(`${base}/git`);
-    // Two live fixture projects precede the 100 archived candidates in App.
-    await page.waitForFunction(last => window.__repositoryRequests.some(request =>
-      new URL(request.url).searchParams.getAll("directory").includes(last)), projects[97]);
-    const requests = await page.evaluate(() => window.__repositoryRequests);
-    const pathLengths = requests.map(request => request.url.slice(base.length).length);
-    assert(Math.max(...pathLengths) <= 6000, `Repository discovery sent an oversized URL: ${Math.max(...pathLengths)} bytes`);
-    assert(requests.every(request => request.status === 200), `Repository discovery failed: ${requests.map(request => request.status).join(", ")}`);
-    await page.waitForFunction(() => !document.querySelector('.git-feedback[role="alert"]'));
     await page.locator('.git-file-select[title="src/api/search.ts"]').waitFor();
-    await page.getByRole("button", { name: "Repository", exact: true }).click();
-    const options = await page.getByRole("option").count();
-    assert(options === 2, "Merging repository batches duplicated roots");
-    return { batches: requests.length, maxUrlBytes: Math.max(...pathLengths), successfulRequests: true, noGitError: true };
+    await page.getByRole("button", { name: "Recent", exact: true }).click();
+    assert(await page.getByRole("option").count() === 2, "Session folders appeared in Recent");
+    await page.keyboard.press("Escape");
+    assert(await page.locator(".files-pin").count() === 0, "Hidden pins still created toolbar buttons");
+    await page.getByRole("button", { name: "Pinned", exact: true }).click();
+    await page.getByRole("searchbox", { name: "Search folders" }).fill(projects.at(-1));
+    assert(await page.getByRole("option").count() === 1, "A pinned folder outside Recent could not be found");
+    assert(requests.every(url => url.pathname !== "/api/git/repositories" && url.searchParams.get("directory") === active), "Files loaded an inactive folder");
+    return { sessionDirectories: projects.length, pins: projects.length, inactiveFolderRequests: 0 };
+
   } finally { await context.close(); }
 }

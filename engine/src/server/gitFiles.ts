@@ -1,9 +1,9 @@
-import { lstat, open, readdir, realpath, rename, unlink } from "node:fs/promises";
+import { lstat, open, opendir, readdir, realpath, rename, unlink } from "node:fs/promises";
 import { constants } from "node:fs";
 import { createHash, randomUUID } from "node:crypto";
 import { dirname, join, resolve } from "node:path";
-import type { GitFileAction, GitFileBase, GitFileContent, GitFileList } from "@shared/git";
-import { gitPath, gitRoot } from "./git";
+import type { FilesFolder, GitFileAction, GitFileBase, GitFileContent, GitFileList } from "@shared/git";
+import { gitMarker, gitPath, openFolder } from "./git";
 import { GitError, runGit } from "./gitProcess";
 
 const FILE_LIMIT = 512 * 1024;
@@ -35,7 +35,14 @@ async function moveWithoutReplacing(source: string, destination: string) {
   } finally { library.close(); }
 }
 
-async function filePath(root: string, path: string) {
+async function insideFolder(folder: FilesFolder, parent: string) {
+  if (parent === folder.root) return true;
+  const resolved = await openFolder(parent);
+  return folder.repository ? resolved.root === folder.root : !resolved.repository;
+}
+
+async function filePath(folder: FilesFolder, path: string) {
+  const { root } = folder;
   const absolute = resolve(root, gitPath(path));
   try {
     if (await realpath(absolute) !== absolute || !(await lstat(absolute)).isFile()) throw new GitError("Symbolic links and directories cannot be edited.", 400);
@@ -43,13 +50,16 @@ async function filePath(root: string, path: string) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") throw new GitError("File no longer exists. Refresh the file list.", 404);
     throw error;
   }
-  const listed = await runGit(root, ["ls-files", "--cached", "--others", "-z", "--", path]);
-  if (!listed.out.split("\0").includes(path) || await gitRoot(dirname(absolute)) !== root) throw new GitError("File does not belong to the selected repository's file list.", 400);
+  if (!await insideFolder(folder, dirname(absolute))) throw new GitError("File belongs to another workspace.", 400);
+  if (folder.repository) {
+    const listed = await runGit(root, ["ls-files", "--cached", "--others", "-z", "--", path]);
+    if (!listed.out.split("\0").includes(path)) throw new GitError("File does not belong to the selected repository's file list.", 400);
+  }
   return absolute;
 }
 
-export async function gitFile(root: string, path: string): Promise<GitFileContent> {
-  const absolute = await filePath(root, path);
+export async function gitFile(folder: FilesFolder, path: string): Promise<GitFileContent> {
+  const absolute = await filePath(folder, path);
   const handle = await open(absolute, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
   try {
     const info = await handle.stat();
@@ -65,12 +75,12 @@ export async function gitFile(root: string, path: string): Promise<GitFileConten
       if (bytes.includes(0)) throw new Error("binary");
       content = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
     } catch { throw new GitError("Only UTF-8 text files can be opened in the editor.", 400); }
-    return { root, path, content, revision: revision(bytes) };
+    return { root: folder.root, path, content, revision: revision(bytes) };
   } finally { await handle.close(); }
 }
 
 export async function gitFileBase(root: string, path: string): Promise<GitFileBase> {
-  await filePath(root, path);
+  await filePath({ root, repository: true }, path);
   if ((await ignoredPaths(root, [path])).has(path)) return { content: null, notice: "Ignored by Git" };
   try {
     const head = await runGit(root, ["rev-parse", "--verify", "HEAD"], { allowFailure: true });
@@ -98,34 +108,67 @@ export async function gitFileBase(root: string, path: string): Promise<GitFileBa
   }
 }
 
-export async function saveGitFile(root: string, path: string, content: unknown, expected: unknown): Promise<GitFileContent> {
+export async function saveGitFile(folder: FilesFolder, path: string, content: unknown, expected: unknown): Promise<GitFileContent> {
+  const { root } = folder;
   if (fileActions.has(root)) throw new GitError("Another file operation is in progress. Try again.");
   if (typeof content !== "string" || content.includes("\0") || typeof expected !== "string" || !/^[a-f0-9]{64}$/.test(expected)) throw new GitError("Invalid file content or revision.", 400);
   const bytes = Buffer.from(content, "utf8");
   checkFileSize(path, bytes.length);
   if (bytes.toString("utf8") !== content) throw new GitError("File contains invalid Unicode text.", 400);
-  const absolute = await filePath(root, path);
+  const absolute = await filePath(folder, path);
   if (saves.has(absolute)) throw new GitError("Another save is in progress. Try again.");
   saves.add(absolute);
   const temporary = join(dirname(absolute), `.kliprun-save-${randomUUID()}`);
   try {
-    if ((await gitFile(root, path)).revision !== expected) throw new GitError("File changed on disk. Reopen it before saving; your edits have not been written.");
+    if ((await gitFile(folder, path)).revision !== expected) throw new GitError("File changed on disk. Reopen it before saving; your edits have not been written.");
     const info = await lstat(absolute);
     const handle = await open(temporary, "wx", info.mode & 0o777);
     try { await handle.chmod(info.mode & 0o777); await handle.writeFile(bytes); await handle.sync(); }
     finally { await handle.close(); }
     // Recheck after preparing the replacement so concurrent agent edits are preserved.
-    if ((await gitFile(root, path)).revision !== expected) throw new GitError("File changed on disk. Reopen it before saving; your edits have not been written.");
+    if ((await gitFile(folder, path)).revision !== expected) throw new GitError("File changed on disk. Reopen it before saving; your edits have not been written.");
     await rename(temporary, absolute);
-    return { root, path, content, revision: revision(bytes) };
+    return { root: folder.root, path, content, revision: revision(bytes) };
   } finally { saves.delete(absolute); await unlink(temporary).catch(() => {}); }
 }
 
-export async function gitFiles(root: string, path?: string, options: { offset?: number; search?: string; includeIgnored?: boolean } = {}): Promise<GitFileList> {
+async function searchFolderFiles(root: string, query: string, offset: number, limit: number, signal?: AbortSignal) {
+  const files: string[] = [];
+  let matched = 0;
+  async function visit(parent: string): Promise<void> {
+    signal?.throwIfAborted();
+    if (parent && await gitMarker(join(root, parent))) return;
+    const entries = await opendir(join(root, parent));
+    for await (const entry of entries) {
+      signal?.throwIfAborted();
+      if (entry.name.toLowerCase() === ".git") continue;
+      const path = parent ? `${parent}/${entry.name}` : entry.name;
+      if (entry.isDirectory()) {
+        try { await visit(path); }
+        catch (error) {
+          if (!["EACCES", "EPERM", "ENOENT"].includes((error as NodeJS.ErrnoException).code ?? "")) throw error;
+        }
+      } else if (entry.isFile() && path.normalize("NFKC").toLowerCase().includes(query)) {
+        if (matched >= offset) files.push(path);
+        matched++;
+      }
+      if (files.length > limit) return;
+    }
+  }
+  await visit("");
+  return { files: files.slice(0, limit), nextOffset: files.length > limit ? offset + limit : undefined };
+}
+
+export async function gitFiles(folder: FilesFolder, path?: string, options: { offset?: number; search?: string; includeIgnored?: boolean; signal?: AbortSignal } = {}): Promise<GitFileList> {
+  const { root } = folder;
   const limit = 500, offset = options.offset ?? 0, query = options.search?.trim().normalize("NFKC").toLowerCase();
   if (!Number.isSafeInteger(offset) || offset < 0 || options.search !== undefined && (!query || options.search.length > 200 || /[\x00-\x1f\x7f]/.test(options.search) || path !== undefined)) throw new GitError("Invalid file listing or search.", 400);
   let candidates: string[], nextOffset: number | undefined;
-  if (query) {
+  if (query && !folder.repository) {
+    const page = await searchFolderFiles(root, query, offset, limit, options.signal);
+    candidates = page.files;
+    nextOffset = page.nextOffset;
+  } else if (query) {
     let matched = 0;
     const result = await runGit(root, ["ls-files", "--cached", "--others", "--deduplicate", ...(options.includeIgnored === false ? ["--exclude-standard"] : []), "-z"], {
       // Stream all names but retain one page, including matches after Git's normal output limit.
@@ -147,13 +190,13 @@ export async function gitFiles(root: string, path?: string, options: { offset?: 
     candidates = result.out.split("\0").filter(Boolean);
     if (matched > offset + limit) nextOffset = offset + limit;
   } else {
-    const parent = path === undefined ? { absolute: root, info: await lstat(root) } : await repositoryEntry(root, path);
+    const parent = path === undefined ? { absolute: root, info: await lstat(root) } : await repositoryEntry(folder, path);
     if (!parent.info.isDirectory()) throw new GitError("Choose a repository folder.", 400);
     const entries = (await readdir(parent.absolute)).map(name => path === undefined ? name : `${path}/${name}`).sort();
     candidates = entries.slice(offset, offset + limit);
     if (entries.length > offset + limit) nextOffset = offset + limit;
   }
-  const ignored = await ignoredPaths(root, candidates.filter(path => !path.split("/").some(part => part.toLowerCase() === ".git")));
+  const ignored = folder.repository ? await ignoredPaths(root, candidates.filter(path => !path.split("/").some(part => part.toLowerCase() === ".git"))) : new Set<string>();
   const files: string[] = [];
   const folders: string[] = [];
   const directories = new Map<string, Promise<boolean>>();
@@ -161,10 +204,7 @@ export async function gitFiles(root: string, path?: string, options: { offset?: 
     if (directory === root) return Promise.resolve(true);
     let result = directories.get(directory);
     if (!result) {
-      result = lstat(join(directory, ".git")).then(() => false, error => {
-        if (error.code !== "ENOENT") return false;
-        return belongsToRepository(dirname(directory));
-      });
+      result = gitMarker(directory).then(marker => !marker && belongsToRepository(dirname(directory)));
       directories.set(directory, result);
     }
     return result;
@@ -181,7 +221,7 @@ export async function gitFiles(root: string, path?: string, options: { offset?: 
       } catch { /* Deleted files and links are not editable. */ }
     }));
   }
-  const ignoredFolders = await ignoredPaths(root, folders, true);
+  const ignoredFolders = folder.repository ? await ignoredPaths(root, folders, true) : new Set<string>();
   const visibleIgnored = [...files.filter(path => ignored.has(path)), ...ignoredFolders];
   const trackedDirectories = folders.filter(path => ignoredFolders.has(path) && !ignored.has(path));
   return { root, files: files.sort(), directories: folders.sort(), ignored: visibleIgnored.sort(), ...(trackedDirectories.length ? { trackedDirectories: trackedDirectories.sort() } : {}), ...(nextOffset !== undefined ? { nextOffset } : {}), truncated: false };
@@ -193,35 +233,39 @@ function actionPath(value: unknown): string {
   return path;
 }
 
-async function repositoryEntry(root: string, path: string) {
+async function repositoryEntry(folder: FilesFolder, path: string) {
+  const { root } = folder;
   const absolute = resolve(root, actionPath(path));
   const info = await lstat(absolute).catch(() => { throw new GitError("File or folder no longer exists. Refresh the file list.", 404); });
-  if (await realpath(absolute) !== absolute || (!info.isFile() && !info.isDirectory()) || await gitRoot(info.isDirectory() ? absolute : dirname(absolute)) !== root) throw new GitError("Choose a regular file or folder in this repository.", 400);
+  if (await realpath(absolute) !== absolute || (!info.isFile() && !info.isDirectory()) || !await insideFolder(folder, info.isDirectory() ? absolute : dirname(absolute))) throw new GitError("Choose a regular file or folder in this repository.", 400);
   return { absolute, info };
 }
 
 async function checkNestedRepositories(directory: string) {
+  if (await gitMarker(directory)) throw new GitError("Folders containing nested repositories cannot be moved.", 400);
   for (const entry of await readdir(directory, { withFileTypes: true })) {
     if (entry.name.toLowerCase() === ".git") throw new GitError("Folders containing nested repositories cannot be moved.", 400);
     if (entry.isDirectory()) await checkNestedRepositories(join(directory, entry.name));
   }
 }
 
-export async function gitFileAction(root: string, input: unknown): Promise<GitFileAction> {
+export async function gitFileAction(folder: FilesFolder, input: unknown): Promise<GitFileAction> {
+  const { root } = folder;
   if (!input || typeof input !== "object") throw new GitError("Invalid file action.", 400);
   const body = input as Record<string, unknown>;
   if (body.action !== "move" && body.action !== "ignore") throw new GitError("Unknown file action.", 400);
+  if (body.action === "ignore" && !folder.repository) throw new GitError("Initialize Git to use ignore rules.", 400);
   const path = actionPath(body.path);
   if (fileActions.has(root)) throw new GitError("Another file operation is in progress. Try again.");
   if ([...saves].some(absolute => absolute === resolve(root, path) || absolute.startsWith(`${resolve(root, path)}/`))) throw new GitError("A file in this folder is being saved. Try again.");
   fileActions.add(root);
   try {
-    const source = await repositoryEntry(root, path);
+    const source = await repositoryEntry(folder, path);
     if (body.action === "move") {
       const destination = actionPath(body.destination), target = resolve(root, destination);
       if (target === source.absolute || target.startsWith(`${source.absolute}/`)) throw new GitError("A folder cannot be moved into itself.", 400);
       const parent = dirname(target);
-      if (await realpath(parent) !== parent || await gitRoot(parent) !== root) throw new GitError("Choose a destination folder in this repository.", 400);
+      if (await realpath(parent) !== parent || !await insideFolder(folder, parent)) throw new GitError("Choose a destination folder in this repository.", 400);
       if (source.info.isDirectory()) await checkNestedRepositories(source.absolute);
       if (await lstat(target).then(() => true, error => { if (error.code === "ENOENT") return false; throw error; })) throw new GitError("A file or folder already exists at the destination.");
       await moveWithoutReplacing(source.absolute, target);

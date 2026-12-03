@@ -2,7 +2,7 @@
 async (page, base = "http://127.0.0.1:18796") => {
   const assert = (condition, message) => { if (!condition) throw new Error(message); };
   const ids = ["sessions-button", "kanban-button", "orchestrator-button", "office-button", "git-button", "usage-button", "statistics-button", "check-updates-button", "keyboard-shortcuts-button", "settings-button", "toolbar-labels-button"];
-  const labels = ["Sessions", "Kanban", "Orchestrator", "Office", "Git", "Usage", "Statistics", "Check for Updates", "Keyboard shortcuts", "Settings", "Show labels"];
+  const labels = ["Sessions", "Kanban", "Orchestrator", "Office", "Files", "Usage", "Statistics", "Check for Updates", "Keyboard shortcuts", "Settings", "Show labels"];
   for (const width of [1440, 900, 500]) {
     await page.setViewportSize({ width, height: 900 }); await page.goto(base);
     await page.getByTestId("card-ses_demo_search").waitFor();
@@ -37,7 +37,7 @@ async (page, base = "http://127.0.0.1:18796") => {
     await page.getByRole("button", { name: "Keyboard shortcuts", exact: true }).click();
     const help = page.locator("dialog[open]"); await help.waitFor();
     const shortcuts = await help.locator("li").allTextContents();
-    for (const [label, number] of [["Sessions", 1], ["Kanban board", 2], ["Orchestrator", 3], ["Office", 4], ["Git", 5], ["Usage", 6], ["Statistics", 7]]) assert(shortcuts.some(text => text.includes(label) && text.includes(`⌃ ${number}`)), `Wrong shortcut for ${label}`);
+    for (const [label, number] of [["Sessions", 1], ["Kanban board", 2], ["Orchestrator", 3], ["Office", 4], ["Files", 5], ["Usage", 6], ["Statistics", 7]]) assert(shortcuts.some(text => text.includes(label) && text.includes(`⌃ ${number}`)), `Wrong shortcut for ${label}`);
     await help.getByRole("button", { name: "Close keyboard shortcuts", exact: true }).click();
     for (const tab of ["user", "agent-text", "agent", "models", "kanban"]) {
       await page.evaluate(detailTab => { window.kliprunPreferences = { detailTab, reduceMotion: true }; window.dispatchEvent(new Event("kliprun:preferences")); }, tab);

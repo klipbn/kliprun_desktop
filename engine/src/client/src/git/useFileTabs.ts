@@ -19,17 +19,21 @@ function restored(directory: string): FileTabs {
   });
   return { directory, tabs, activeId: tabs.find(tab => tab.path === saved.activeFile)?.id ?? tabs[0]?.id ?? null };
 }
-export function useFileTabs(directory: string, onSaved: () => void) {
+export function useFileTabs(directory: string, visible: boolean, onSaved: () => void) {
   const [state, setState] = useState(() => restored(directory));
   const stateRef = useRef(state);
   const currentDirectory = useRef(directory); currentDirectory.current = directory;
   const controllers = useRef(new Map<number, AbortController>());
   const mounted = useRef(true);
   function update(change: (state: FileTabs) => FileTabs) {
-    const next = change(stateRef.current);
+    const previous = stateRef.current;
+    const next = change(previous);
     if (next === stateRef.current) return;
     stateRef.current = next;
-    saveRepositoryWorkspace(next.directory, { files: next.tabs.map(tab => ({ path: tab.path, pinned: tab.pinned })), activeFile: next.tabs.find(tab => tab.id === next.activeId)?.path ?? null });
+    if (next.directory === previous.directory && (next.activeId !== previous.activeId || next.tabs.length !== previous.tabs.length ||
+      next.tabs.some((tab, index) => tab.path !== previous.tabs[index].path || tab.pinned !== previous.tabs[index].pinned))) {
+      saveRepositoryWorkspace(next.directory, { files: next.tabs.map(tab => ({ path: tab.path, pinned: tab.pinned })), activeFile: next.tabs.find(tab => tab.id === next.activeId)?.path ?? null });
+    }
     if (mounted.current) setState(next);
   }
   function patch(id: number, changes: Partial<FileTab>) { update(previous => ({ ...previous, tabs: previous.tabs.map(tab => tab.id === id ? { ...tab, ...changes } : tab) })); }
@@ -42,8 +46,11 @@ export function useFileTabs(directory: string, onSaved: () => void) {
       for (const controller of controllers.current.values()) controller.abort(); controllers.current.clear();
       update(() => restored(directory));
     }
-    for (const document of stateRef.current.tabs) if (document.loading) void read(document, directory);
   }, [directory]);
+  useEffect(() => {
+    const active = stateRef.current.tabs.find(tab => tab.id === stateRef.current.activeId);
+    if (visible && active?.loading) void read(active, directory);
+  }, [directory, visible, state.activeId]);
   function clear() {
     for (const controller of controllers.current.values()) controller.abort(); controllers.current.clear();
     update(previous => ({ ...previous, tabs: [], activeId: null }));

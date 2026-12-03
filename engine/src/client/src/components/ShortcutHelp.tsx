@@ -3,11 +3,11 @@ import { CircleHelp, X } from "lucide-react";
 
 const groups = [
   { title: "Navigate", shortcuts: [
-    ["Sessions", "⌃ 1"], ["Kanban board", "⌃ 2"], ["Orchestrator", "⌃ 3"], ["Office", "⌃ 4"], ["Git", "⌃ 5"], ["Usage", "⌃ 6"], ["Statistics", "⌃ 7"],
+    ["Sessions", "⌃ 1"], ["Kanban board", "⌃ 2"], ["Orchestrator", "⌃ 3"], ["Office", "⌃ 4"], ["Files", "⌃ 5"], ["Usage", "⌃ 6"], ["Statistics", "⌃ 7"],
     ["Find session", "⌘ ⇧ F"], ["Settings", "⌘ ,"],
   ] },
   { title: "Files & editing", shortcuts: [
-    ["Open repository", "⌘ O"], ["New project", "⌘ ⇧ N"], ["Save file", "⌘ S"],
+    ["Open folder", "⌘ O"], ["New project", "⌘ ⇧ N"], ["Save file", "⌘ S"],
     ["Close active item", "⌘ W"], ["Close window", "⌘ ⇧ W"],
     ["Undo / Redo", "⌘ Z / ⌘ ⇧ Z"], ["Find", "⌘ F"], ["Next / previous match", "⌘ G / ⌘ ⇧ G"],
     ["Refresh data", "⌘ ⇧ R"],

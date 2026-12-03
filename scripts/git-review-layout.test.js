@@ -28,23 +28,23 @@ async (page) => {
     await page.goto(`${base}/git`);
     await page.locator(".git-diff").waitFor();
     const toolbar = await page.locator(".git-toolbar").boundingBox();
-    const picker = page.getByRole("button", { name: "Repository", exact: true });
+    const picker = page.getByRole("button", { name: "Recent", exact: true });
     const pickerBox = await picker.boundingBox();
     check(toolbar.height <= 40, `Repository toolbar is ${toolbar.height}px tall; expected at most 40px`);
     check(pickerBox.width <= 240, `Repository selector is ${pickerBox.width}px wide; expected at most 240px`);
     check(!/Selected session|Repository folder/.test(await page.locator(".git-toolbar").innerText()), "Toolbar still shows a redundant repository metadata label");
-    check((await picker.innerText()).includes("atlas"), "Compact repository selector hides the repository name");
+    check((await picker.innerText()).trim() === "Recent", "Recent menu is missing");
     check(await picker.getAttribute("title") === root, "Repository selector lost its full path tooltip");
     const folder = page.getByRole("button", { name: "Choose Folder…", exact: true });
     check(await folder.isVisible(), "Compact toolbar lost its accessible folder picker");
-    check((await folder.innerText()).trim() === "", "Folder picker is not an icon-only control");
+    check((await folder.innerText()).trim() === "atlas", "Folder picker hides the active folder name");
     const longRoot = `/Users/demo/Projects/${"long-repository-name-".repeat(12)}`;
     await page.evaluate(directory => window.dispatchEvent(new CustomEvent("kliprun:repository", { detail: directory })), longRoot);
-    await page.waitForFunction(directory => document.querySelector('button[aria-label="Repository"]')?.title === directory, longRoot);
+    await page.waitForFunction(directory => document.querySelector('button[aria-label="Recent"]')?.title === directory, longRoot);
     check((await picker.boundingBox()).width <= 240, "Long repository name expands the compact selector");
     check(!await page.evaluate(() => document.documentElement.scrollWidth > innerWidth), "Long repository name overflows the window");
     await page.evaluate(directory => window.dispatchEvent(new CustomEvent("kliprun:repository", { detail: directory })), root);
-    await page.waitForFunction(directory => document.querySelector('button[aria-label="Repository"]')?.title === directory, root);
+    await page.waitForFunction(directory => document.querySelector('button[aria-label="Recent"]')?.title === directory, root);
     await page.locator(".git-file-action").first().waitFor();
     const sidebar = await page.locator(".git-sidebar").boundingBox(), pane = await page.locator(".git-diff-pane").boundingBox();
     check(sidebar.x > pane.x && sidebar.x >= pane.x + pane.width - 1, "Repository panel is not on the right of the review area");
@@ -76,7 +76,7 @@ async (page) => {
     await page.getByRole("button", { name: "Close diff", exact: true }).click();
     await Promise.all([
       page.waitForResponse(response => response.url().startsWith(`${base}/api/git/commit?`) && parameter(response.url(), "revision") === history[0].hash),
-      page.getByRole("button", { name: "Refresh repository", exact: true }).click(),
+      page.getByRole("button", { name: "Refresh folder", exact: true }).click(),
     ]);
     await page.waitForTimeout(150);
     check(await page.getByRole("button", { name: "Close diff", exact: true }).count() === 0, "History refresh reopened the closed diff");

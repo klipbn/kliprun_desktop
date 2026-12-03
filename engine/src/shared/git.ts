@@ -1,3 +1,4 @@
+export interface FilesFolder { root: string; repository: boolean }
 export interface GitCounts { additions: number | null; deletions: number | null }
 export interface GitFile {
   path: string; originalPath?: string; index: string; worktree: string;

@@ -18,10 +18,10 @@ async (page) => {
     await page.getByRole("alert").getByText(/Restart KlipRun/).waitFor();
     assert(!await page.getByRole("button", { name: "Commit staged", exact: true }).isEnabled(), "A bad status response enabled commits");
     failure = "truncated";
-    await page.getByRole("button", { name: "Refresh repository", exact: true }).click();
+    await page.getByRole("button", { name: "Refresh folder", exact: true }).click();
     await page.getByRole("alert").getByText(/Refresh the repository/).waitFor();
     failure = "none";
-    await page.getByRole("button", { name: "Refresh repository", exact: true }).click();
+    await page.getByRole("button", { name: "Refresh folder", exact: true }).click();
     await page.locator('.git-file-select[title="src/api/search.ts"]').waitFor();
     await page.getByRole("alert").waitFor({ state: "hidden" });
     await page.getByRole("textbox", { name: "Commit message", exact: true }).fill("Preserve this draft");

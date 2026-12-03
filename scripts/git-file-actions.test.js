@@ -37,7 +37,7 @@ async (page, base = "http://127.0.0.1:18796") => {
   try {
     await page.setViewportSize({ width: 1440, height: 900 }); await page.goto(`${base}/git`);
     await page.evaluate(() => { window.webkit.messageHandlers.repositoryFile = { postMessage: value => window.fileActions.push(value) }; });
-    await page.getByRole("button", { name: "Repository", exact: true }).click();
+    await page.getByRole("button", { name: "Recent", exact: true }).click();
     await page.getByRole("option").filter({ hasText: "atlas" }).click();
     await page.getByRole("tab", { name: "Files", exact: true }).click();
     await openFile("README.md").click({ button: "right" });
@@ -93,7 +93,7 @@ async (page, base = "http://127.0.0.1:18796") => {
     await page.getByRole("button", { name: "Collapse all folders", exact: true }).click();
     check(await page.locator(".git-file-group[open]").count() === 0, "Changes groups stayed expanded");
     check(await page.locator(".git-review-tree details[open]").count() === 0, "Changes folders stayed expanded");
-    await Promise.all([page.waitForResponse(response => response.url().includes("/api/git/status")), page.getByRole("button", { name: "Refresh repository", exact: true }).click()]);
+    await Promise.all([page.waitForResponse(response => response.url().includes("/api/git/status")), page.getByRole("button", { name: "Refresh folder", exact: true }).click()]);
     check(await page.locator(".git-file-group[open]").count() === 0, "Refresh expanded collapsed groups");
     for (const width of [720, 500]) {
       await page.setViewportSize({ width, height: 760 });

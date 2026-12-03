@@ -31,7 +31,7 @@ async (page, base = "http://127.0.0.1:18810") => {
   await p.route("**/api/git/action", route => { gitWrites++; return route.fulfill({ status: 409, json: { error: "No Git writes in this preview" } }); });
   try {
     await p.goto(`${base}/git`);
-    await p.getByRole("button", { name: "Repository", exact: true }).click();
+    await p.getByRole("button", { name: "Recent", exact: true }).click();
     await p.getByRole("option").filter({ hasText: "atlas" }).click();
     await p.getByRole("tab", { name: "Files", exact: true }).click();
     const cache = p.getByRole("treeitem", { name: "cache", exact: true });
@@ -101,33 +101,33 @@ async (page, base = "http://127.0.0.1:18810") => {
     await p.route("**/api/git/status*", route => route.fulfill({ json: { ...status, head: "b".repeat(40) } }));
     let baselineContent = edited;
     await p.route("**/api/git/file-base*", route => parameter(route.request().url(), "path") === "src/api/search.ts" ? route.fulfill({ json: { content: baselineContent } }) : route.continue());
-    await p.getByRole("button", { name: "Refresh repository", exact: true }).click();
+    await p.getByRole("button", { name: "Refresh folder", exact: true }).click();
     await p.waitForFunction(() => !document.querySelector('.git-document-view:not([hidden]) .cm-git-marker'));
     check(await text() === edited, "HEAD refresh overwrote editor contents");
     const key = `${saves[0].directory}:src/api/search.ts`, saved = disk.get(key);
     const agentText = edited + "// Agent update\n";
     disk.set(key, { ...saved, content: agentText, revision: "fixture-agent-1" });
-    await p.getByRole("button", { name: "Refresh repository", exact: true }).click();
+    await p.getByRole("button", { name: "Refresh folder", exact: true }).click();
     await p.waitForFunction(() => document.querySelector('.git-document-view:not([hidden]) .cm-content')?.textContent.includes("// Agent update"), undefined, { timeout: 5000 });
     check(await text() === agentText, "Clean open file did not follow disk changes");
     const draft = agentText + "// Keep my draft\n";
     await source().click(); await source().press("ControlOrMeta+a"); await p.keyboard.insertText(draft);
     disk.set(key, { ...saved, content: agentText + "// Later agent update\n", revision: "fixture-agent-2" });
-    await p.getByRole("button", { name: "Refresh repository", exact: true }).click();
+    await p.getByRole("button", { name: "Refresh folder", exact: true }).click();
     check(await text() === draft, "Disk refresh replaced an unsaved draft");
     const examples = await (await p.request.get(`${base}/__preview/git-diff-examples`)).json();
     for (const kind of ["deleted", "added"]) {
       baselineContent = examples[`${kind}_before`];
       const after = examples[`${kind}_after`];
       await source().click(); await source().press("ControlOrMeta+a"); await p.keyboard.insertText(after);
-      await p.getByRole("button", { name: "Refresh repository", exact: true }).click();
+      await p.getByRole("button", { name: "Refresh folder", exact: true }).click();
       const marker = active().locator(`.cm-git-marker.is-${kind}`).first(); await marker.waitFor(); await marker.click();
       await active().locator(".cm-git-diff-widget").waitFor();
       check(await text() === after, `${kind} review changed source`);
       check((await active().locator(kind === "deleted" ? ".cm-git-diff-old pre" : ".cm-git-diff-new pre").innerText()).includes(kind === "deleted" ? "removed" : "added"), `Missing ${kind} text`);
     }
     baselineContent = examples.unsafe_before;
-    await p.getByRole("button", { name: "Refresh repository", exact: true }).click();
+    await p.getByRole("button", { name: "Refresh folder", exact: true }).click();
     await p.waitForFunction(() => !document.querySelector('.git-document-view:not([hidden]) .cm-git-diff-widget'));
     await active().getByRole("button", { name: "Show changes", exact: true }).click();
     check((await active().locator(".cm-git-diff-old pre").innerText()).includes("<img"), "Baseline text was lost");

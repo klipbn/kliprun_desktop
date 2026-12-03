@@ -38,7 +38,7 @@ async (page, fixture) => {
   const text = async path => (await source(path).innerText()).replace(/\r/g, "");
   const edit = async (path, value) => { await source(path).click(); await source(path).press("ControlOrMeta+a"); await page.keyboard.insertText(value); };
   async function chooseRepository(name) {
-    await page.getByRole("button", { name: "Repository", exact: true }).click();
+    await page.getByRole("button", { name: "Recent", exact: true }).click();
     await page.getByRole("option").filter({ hasText: name }).click();
   }
   page.on("pageerror", errorListener); page.on("dialog", dialogListener);
@@ -48,7 +48,7 @@ async (page, fixture) => {
   try {
     await page.setViewportSize({ width: 1440, height: 900 }); await page.goto(`${base}/git`); await chooseRepository("atlas");
     await page.getByRole("button", { name: "Close diff", exact: true }).click();
-    await Promise.all([page.waitForResponse(r => r.url().includes("/api/git/status")), page.getByRole("button", { name: "Refresh repository", exact: true }).click()]);
+    await Promise.all([page.waitForResponse(r => r.url().includes("/api/git/status")), page.getByRole("button", { name: "Refresh folder", exact: true }).click()]);
     check(await page.getByRole("button", { name: "Close diff", exact: true }).count() === 0, "Refresh reopened a closed diff");
     await page.getByRole("tab", { name: "Files", exact: true }).click();
     const filter = page.getByRole("textbox", { name: "Filter files", exact: true });

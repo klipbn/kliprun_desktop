@@ -12,8 +12,13 @@ async (page, directory = "docs/screenshots", fixture, base = "http://127.0.0.1:1
   try {
     await page.setViewportSize({ width: 1440, height: 900 }); await page.goto(`${base}/git`);
     await page.evaluate(() => localStorage.removeItem("kliprun.git.sidebar-width")); await page.reload();
-    await page.getByRole("button", { name: "Repository", exact: true }).click();
-    await page.getByRole("option").filter({ hasText: root }).click();
+    for (const path of [...fixture.git.repositories.filter(path => path !== root), root]) {
+      await page.getByRole("button", { name: "Recent", exact: true }).click();
+      await page.getByRole("option").filter({ hasText: path }).click();
+      await page.waitForFunction(path => window.kliprunGitRepository === path || localStorage.getItem("kliprun.git.repository") === path, path);
+      const pin = page.getByRole("button", { name: "Pin folder", exact: true });
+      if (await pin.count()) await pin.click();
+    }
     await page.getByRole("tab", { name: "Files", exact: true }).click();
     for (const path of ["README.md", "queries/projects.sql"]) {
       await page.getByRole("textbox", { name: "Filter files", exact: true }).fill(path);

@@ -34,6 +34,14 @@ for (const session of fixture.recent_sessions.sessions) recent.upsertSession(ses
 const build = join(root, "engine/src/client/dist");
 const requests: string[] = [];
 const clock = `<script>const OriginalDate = Date; window.Date = class extends OriginalDate { constructor(...args) { super(...(args.length ? args : [${fixture.board.generated_at}])); } static now() { return ${fixture.board.generated_at}; } }; window.kliprunCardPriorities = ${JSON.stringify(fixture.card_priorities)}; window.kliprunPreferences = { detailTab: "agent-text", reduceMotion: true }; window.webkit = { messageHandlers: { desktopAction: {postMessage(){}}, sessionSelected: {postMessage(){}} } };</script>`;
+// Seed the fixture as a returning user, preserving later edits and reloads.
+const filesSeed = `<script>
+if (!localStorage.getItem("kliprun.git.repository")) localStorage.setItem("kliprun.git.repository", ${JSON.stringify(fixture.git.status.root)});
+if (!localStorage.getItem("kliprun.git.workspace")) localStorage.setItem("kliprun.git.workspace", ${JSON.stringify(JSON.stringify({
+  version: 1, folders: { recent: fixture.git.repositories, pinned: [] },
+  repositories: { [fixture.git.status.root]: { tab: "changes" } },
+}))});
+</script>`;
 const server = Bun.serve({ hostname: "127.0.0.1", port: Number(process.env.KLIPRUN_PREVIEW_PORT ?? 18796), idleTimeout: 0, async fetch(request) {
   const url = new URL(request.url), path = url.pathname;
   if (path === "/__preview/requests") return Response.json(requests);
@@ -53,6 +61,7 @@ const server = Bun.serve({ hostname: "127.0.0.1", port: Number(process.env.KLIPR
   if (path === '/api/workflows/workspace') return Response.json({ directory: url.searchParams.get('directory'), git: { ...fixture.git.status, branch: fixture.workflow.definition.branch, files: [] } });
 
   if (path.startsWith('/api/workflows')) return workflowApp.fetch(request);
+  if (path === "/api/git/folder") return Response.json({ root: url.searchParams.get("directory"), repository: true });
   if (path === "/api/git/repositories") return Response.json({ repositories: fixture.git.repositories });
   if (path === "/api/git/status") return Response.json({ ...fixture.git.status, root: url.searchParams.get("directory") ?? fixture.git.status.root });
   if (path === "/api/git/files") {
@@ -80,7 +89,7 @@ const server = Bun.serve({ hostname: "127.0.0.1", port: Number(process.env.KLIPR
   if (path === "/api/git/history") return Response.json(fixture.git.history);
   if (path === "/api/git/commit") return Response.json(fixture.git.commits[url.searchParams.get("revision") ?? ""] ?? { error: "Unknown demo commit" });
   if (path === "/api/git/diff") return Response.json(fixture.git.diffs[url.searchParams.get("path") ?? ""] ?? { patch: "", binary: false, truncated: false });
-  if (path === "/api/git/action") return Response.json({ error: "Fixture preview: repositories are not modified." }, { status: 409 });
+  if (path === "/api/git/action" || path === "/api/git/init") return Response.json({ error: "Fixture preview: repositories are not modified." }, { status: 409 });
   if (path === "/api/session-catalog") {
     const catalog = buildSessionCatalog(fixture.statistics_dataset);
     const byId = new Map(catalog.sessions.map(s => [s.id, s]));
@@ -108,6 +117,6 @@ const server = Bun.serve({ hostname: "127.0.0.1", port: Number(process.env.KLIPR
   const officeLayout = url.searchParams.get("office");
   const office = officeLayout && Object.hasOwn(OFFICE_LAYOUTS, officeLayout)
     ? `<script>window.kliprunOfficePreferences=${JSON.stringify({ layout: officeLayout, labels: true, links: true, animate: true })};</script>` : "";
-  return new Response((await Bun.file(join(build, "index.html")).text()).replace("<head>", `<head>${clock}${office}`), {headers:{"Content-Type":"text/html"}});
+  return new Response((await Bun.file(join(build, "index.html")).text()).replace("<head>", `<head>${clock}${filesSeed}${office}`), {headers:{"Content-Type":"text/html"}});
 }});
 console.log(`Fixture-only preview: ${server.url}`);
