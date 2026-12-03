@@ -4,6 +4,24 @@ Notable changes to KlipRun Desktop are recorded here. Versions use [Semantic Ver
 
 ## [Unreleased]
 
+## [0.0.46] - 2026-12-03
+
+### Added
+
+- Run tasks through Plan, Implementation and Review on the Orchestrator board (Control+3). Choose Claude Code, Codex, OpenCode 2 or Antigravity independently for each stage.
+- Review and edit stage files at approval gates. Requested changes return to the same implementation session. Folder queues keep concurrent writers apart, and each round records a Git diff.
+- An optional read-only Supervisor checks implementation progress and can notify you or hold the task for review. You choose when to send its feedback to the agent.
+
+### Changed
+
+- New task shows the brief and stage settings side by side in wide windows. Move the form by its title bar, resize it from the lower-right corner and search the model menus or enter a custom model ID.
+- Plan drafts straightforward tasks directly from the brief. Data collection and verification take place during Implementation.
+- Orchestrator replaces the Workflow tab and Navigate menu item. Existing Workflow runs remain available through their notifications. Usage moves to Control+6 and Statistics to Control+7.
+
+### Fixed
+
+- The Codex model picker reads the active `model_catalog_json` configuration, including catalog edits made while KlipRun is running.
+
 ## [0.0.45] - 2026-12-01
 
 ### Changed
@@ -658,5 +676,6 @@ First public macOS release.
 [0.0.28]: https://github.com/klipbn/kliprun_desktop/releases/tag/v0.0.28
 [0.0.29]: https://github.com/klipbn/kliprun_desktop/releases/tag/v0.0.29
 [0.0.30]: https://github.com/klipbn/kliprun_desktop/releases/tag/v0.0.30
-[Unreleased]: https://github.com/klipbn/kliprun_desktop/compare/v0.0.31...main
+[Unreleased]: https://github.com/klipbn/kliprun_desktop/compare/v0.0.46...main
+[0.0.46]: https://github.com/klipbn/kliprun_desktop/releases/tag/v0.0.46
 [0.0.31]: https://github.com/klipbn/kliprun_desktop/compare/v0.0.30...v0.0.31

@@ -11,10 +11,13 @@ fictional model IDs, checks keyboard selection, custom IDs, agent switching, pre
 publication settings and menus at 1440×900, 900×600, 500×500 and 900×320 in dark and light
 themes. Review images stay in `/private/tmp`; the test starts no agents and publishes nothing.
 
-All twenty-six current screenshots were captured from **KlipRun Desktop 0.0.45** on **2026-12-01**, using Graphite. The original palette is named Midnight. Session IDs, titles, project paths, models, priority markers, Git metadata, quotas, and usage totals come only from [`mock-api.json`](mock-api.json). The preview fixes the clock to the fixture’s `board.generated_at` (2026-10-14), supplies a stub desktop bridge, and disables Office motion. No live engine, user session store, credentials, quota API, or agent process is used.
+The 29 release screenshots were captured from **KlipRun Desktop 0.0.46** on **2026-12-03**, using Graphite. The original palette is named Midnight. Session IDs, titles, project paths, models, priority markers, Git metadata, quotas, and usage totals come only from [`mock-api.json`](mock-api.json). The preview fixes the clock to the fixture’s `board.generated_at` (2026-10-14), supplies a stub desktop bridge, and disables Office motion. No live engine, user session store, credentials, quota API, or agent process is used.
 
 | File | Size | Example shown |
 | --- | --- | --- |
+| [`orchestrator.png`](orchestrator.png) | 1440 × 900 | Task board with fictional stages, a gate and a queued implementation |
+| [`orchestrator-details.png`](orchestrator-details.png) | 1440 × 900 | Plan file at its approval gate |
+| [`orchestrator-new-task.png`](orchestrator-new-task.png) | 1440 × 900 | Task setup with the selected Codex model and its searchable menu |
 | [`kanban.png`](kanban.png) | 1440 × 900 | Kanban columns, assigned projects, hide controls, nested subagent, and synthetic priority markers |
 | [`kanban-details.png`](kanban-details.png) | 1440 × 900 | Selected Implement search API session and the default Agents T details tab |
 | [`sessions.png`](sessions.png) | 1440 × 900 | Flat sessions sorted by last update, No project navigation, agent/date filters, and project assignments |
@@ -88,7 +91,7 @@ The `git` fixture supplies repository roots, status, history, commit files, sour
 
 `git.text_files` supplies fictional Python, SQL, Markdown, and TypeScript source for the Files tab. The preview serves `/api/git/files` and reads from `/api/git/file`; save requests are rejected. [`../../scripts/git-files.test.js`](../../scripts/git-files.test.js) is a Playwright callback `(page, fixture)` taking the parsed `mock-api.json`. It intercepts file requests and keeps simulated saves in memory, checking the right-hand project tree and its filter/keyboard controls, preview and permanent tabs, CodeMirror indentation/search/undo across tabs, save/close/cancel, Markdown preview, save conflicts, delayed responses, inactive drafts on repository changes, and normal/small windows.
 
-The toolbar follows **Sessions → Kanban → Office → Git → Workflow → Usage → Statistics**, with a separate **Check for Updates → Keyboard shortcuts → Settings** utility group. Shortcuts use Control+1 Sessions, Control+2 Kanban, Control+3 Office, Control+4 Git, Control+5 Workflow, Control+6 Usage, and Control+7 Statistics. Capture callbacks made **zero external requests**.
+The toolbar follows **Sessions → Kanban → Orchestrator → Office → Git → Usage → Statistics**, with a separate **Check for Updates → Keyboard shortcuts → Settings** utility group. Shortcuts use Control+1 Sessions, Control+2 Kanban, Control+3 Orchestrator, Control+4 Office, Control+5 Git, Control+6 Usage, and Control+7 Statistics. Capture callbacks made **zero external requests**.
 
 The Office image now shows the Shared loft floor plan with the same fictional sessions. [`../../scripts/office.test.js`](../../scripts/office.test.js) checks all three floor plans, persistent settings, new and removed helpers, observed-state transitions and idle grace, selection, active-terminal highlighting, usage, zoom, and reduced motion in normal and constrained web-view sizes.
 
@@ -143,7 +146,7 @@ The 0.0.29 refresh updates all 19 existing gallery images and adds `workflow.png
 
 The 0.0.30 refresh recaptures all 21 gallery images with the same callbacks and fixture, changing only the displayed version. The Claude Code session-linking and journal fixes are engine-side and covered by `engine/src/server/__tests__/claude.test.ts`. All captures made zero external requests.
 
-`check-workflow-navigation.js` checks Control+5/6/7 navigation, plain-wheel zoom,
+`check-workflow-navigation.js` checks Control+3/5/6/7 navigation, opening a legacy run from the native bridge, plain-wheel zoom,
 canvas drag panning and page-scroll isolation at 1440- and 620-pixel widths using
 only the workflow fixture.
 
@@ -216,3 +219,5 @@ The 0.0.43 release recaptures all 26 screenshots from the same fictional fixture
 The 0.0.44 release recaptures all 26 screenshots from the same fictional fixture with zero external requests; only the displayed version changes. Antigravity transcript indexing, model/token breakdowns, and Kanban context-window resolution are engine-side and covered by `engine/src/server/__tests__/antigravity.test.ts`, `engine/src/server/__tests__/modelLimits.test.ts`, and `engine/src/server/__tests__/usageImport.test.ts`.
 
 The 0.0.45 gallery shows a single OpenCode launch action and source. All 26 images were refreshed from `mock-api.json` with zero external requests.
+
+The Orchestrator images use the `orchestrator` entries in `mock-api.json`. Run the `scripts/orchestrator.test.js` Playwright callback against the fixture preview to check three viewports in Graphite and Daybreak.

@@ -5,7 +5,7 @@ A macOS app for running and watching AI coding agents — **OpenCode**, **Codex*
 - **Kanban** — every agent session as a card: running, needs attention, idle.
 - **Embedded terminals** — start agents in tabs; click a card to jump to its terminal.
 - **Office** — the same sessions as characters in a pixel-art office.
-- **Workflow** — chain agents into plan → implement → review pipelines.
+- **Orchestrator** — plan, implement and review tasks in interactive agent sessions.
 - **Git** — browse and edit repository files, review diffs, commit.
 - **Sessions, Usage, Statistics** — searchable history, provider limits, and token usage. Click the chevron before the version in the bottom status bar to show a separate provider strip aligned to the right, with paired rings for remaining limits and time until reset; hide it to restore compact limits. The expanded state is remembered locally.
 
@@ -25,6 +25,22 @@ In Sessions, **All sessions** and **No project** show flat lists sorted by last 
 
 Notifications show a shrinking bar until automatic dismissal. Dragging pauses dismissal and starts a fresh countdown when released; notifications set to stay open have no countdown bar.
 
+## Orchestrator
+
+Open **Orchestrator** with Control+3. Choose **New task**, describe the work, select its folder, and choose Claude Code, Codex, OpenCode 2 or Antigravity for each stage. **Save to To Do** keeps a draft. **Save & Start** opens the first stage in a terminal tab. You can answer questions directly in that tab. The model menu shows the current choice with a checkmark. Search the list or enter a custom ID. Switching agents selects the new agent’s default model. Drag the New task title bar to move the form within KlipRun. Drag its lower-right grip to resize it.
+
+For a straightforward task, Plan drafts one to three steps and an acceptance check from the brief. It can inspect a relevant reference when a specific unknown changes the approach. Data collection and verification belong to Implementation. If you want research during Plan, name the question in the task description.
+
+Plan and Review pause for your approval by default. Open **Files** at a gate to edit the completed stage file, then choose **Approve & continue** or **Return…** with a comment. A reviewer can request another round in the same implementation session. The return limit defaults to three. Use **Hold after this stage** to add a one-time checkpoint.
+
+KlipRun stores handoff files and round diffs in `.kliprun/tasks/<task>/` and adds `.kliprun/` to the repository’s local Git exclude file. Implementation takes a baseline of the current tree, including uncommitted changes. Other tasks in the same repository queue for the writer until Done or Stop. You retain control of commits and publication.
+
+The optional **Supervisor** checks a running Implementation at the interval you choose. Its read-only checks are recorded in `SUPERVISOR.md`. Choose notification or a hold after consecutive alerts. **Send to agent** and **Interrupt and send** let you pass a suggestion to the implementation session.
+
+Claude and Codex report turn completion through CLI hooks. OpenCode and Antigravity report it through the confirmed session’s own execution state. A current stage file is required in both cases. For an OpenCode stage, enter a model as `provider/model` or use the CLI default.
+
+The app needs to be running to open terminal tabs. For unattended stages, configure the commands you want to permit in the agent’s own settings. **Finish stage** handles a missing turn hook. **Resume session** reopens an interrupted stage when its session is available.
+
 ## Screenshots
 
 ![Kanban](docs/screenshots/kanban.png)
@@ -35,7 +51,7 @@ Notifications show a shrinking bar until automatic dismissal. Dragging pauses di
 
 ![Sessions](docs/screenshots/sessions.png)
 
-![Workflow](docs/screenshots/workflow.png)
+![Orchestrator](docs/screenshots/orchestrator.png)
 
 ![Git](docs/screenshots/git-files.png)
 
@@ -47,7 +63,7 @@ Notifications show a shrinking bar until automatic dismissal. Dragging pauses di
 
 Requires an **Apple Silicon Mac with macOS 13 or later**.
 
-1. Download `KlipRun-0.0.45-macos-arm64.zip` from the [latest release](https://github.com/klipbn/kliprun_desktop/releases/latest).
+1. Download `KlipRun-0.0.46-macos-arm64.zip` from the [latest release](https://github.com/klipbn/kliprun_desktop/releases/latest).
 2. Unzip it and move `KlipRun.app` to **Applications**.
 3. Open the app. If macOS blocks it, go to **System Settings → Privacy & Security → Open Anyway** (the build is signed locally, not notarized).
 
