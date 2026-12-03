@@ -39,6 +39,16 @@ const server = Bun.serve({ hostname: "127.0.0.1", port: Number(process.env.KLIPR
   if (path === "/__preview/requests") return Response.json(requests);
   if (path === "/__preview/git-diff-examples") return Response.json(fixture.git.diff_examples);
   if (path.startsWith("/api/")) requests.push(path+url.search);
+  if (path.startsWith('/api/orchestrator')) {
+    const data = fixture.orchestrator;
+    if (path === '/api/orchestrator') return Response.json({tasks:data.tasks,selection:data.selection});
+    if (path === '/api/orchestrator/models') return Response.json(data.models);
+    if (path === '/api/orchestrator/selection') return Response.json({ok:true});
+    if (path.endsWith('/files')) return Response.json({files:Object.keys(data.files)});
+    const file = path.split('/files/')[1];
+    if (file && Object.hasOwn(data.files,file) && request.method === 'GET') return Response.json({text:data.files[file]});
+    return Response.json({error:'Unavailable in the fixture preview.'},{status:409});
+  }
   if (path === '/api/workflows/models') return Response.json({ models: { codex: ['demo-codex'], opencode: ['demo/model'], claude: ['demo-claude'] } });
   if (path === '/api/workflows/workspace') return Response.json({ directory: url.searchParams.get('directory'), git: { ...fixture.git.status, branch: fixture.workflow.definition.branch, files: [] } });
 

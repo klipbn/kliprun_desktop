@@ -49,12 +49,16 @@ export async function inspectWorkspace(run: WorkflowRun): Promise<ReviewedState 
   const status = await gitStatus(root);
   if (status.branch !== run.workspace.branch) throw Error('Working branch changed during the run. Restore the selected branch before continuing.');
   if (!status.head) throw Error('The working branch has no HEAD.');
+  const tree = await snapshotTree(root, status.head);
+  return { head: status.head, tree, fingerprint: createHash('sha256').update(`${status.head}\n${tree}`).digest('hex'), paths: [...new Set(status.files.flatMap(f => f.originalPath ? [f.originalPath, f.path] : [f.path]))] };
+}
+
+export async function snapshotTree(root: string, head: string) {
   const folder = await mkdtemp(join(tmpdir(), 'kliprun-workflow-index-')), indexFile = join(folder, 'index');
   try {
-    await runGit(root, ['read-tree', 'HEAD'], { indexFile });
+    if (head) await runGit(root, ['read-tree', head], { indexFile });
     await runGit(root, ['add', '--all', '--', '.'], { indexFile, timeout: 60_000 });
-    const tree = (await runGit(root, ['write-tree'], { indexFile })).out.trim();
-    return { head: status.head, tree, fingerprint: createHash('sha256').update(`${status.head}\n${tree}`).digest('hex'), paths: [...new Set(status.files.flatMap(f => f.originalPath ? [f.originalPath, f.path] : [f.path]))] };
+    return (await runGit(root, ['write-tree'], { indexFile })).out.trim();
   } finally { await rm(folder, { recursive: true, force: true }); }
 }
 

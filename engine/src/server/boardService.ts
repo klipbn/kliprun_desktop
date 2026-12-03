@@ -60,6 +60,7 @@ export interface BoardResult {
 }
 
 export class BoardService {
+  orchestratorSessions?: () => import("./orchestrator/sessionIndex").SessionIndex;
   readonly engine: BoardEngine;
   readonly history: StatusHistoryStore;
   readonly codex: CodexAdapter;
@@ -277,7 +278,8 @@ export class BoardService {
         ...openCode2Sessions.map(card => ({ session_id: card.session_id, source: "opencode" as const, parent_id: card.parent_id, title: card.title, directory: card.directory, agent: card.agent?.name ?? null, model: card.model_ref })),
         ...antigravitySessions.map(card => ({ session_id: card.session_id, source: card.source, parent_id: card.parent_id, title: card.title, directory: card.directory, agent: card.agent?.name ?? null, model: card.model_ref })),
       ] });
-      const data = combineBoard(this.engine.board(now), [...codex, ...claude, ...openCode2, ...antigravity], now);
+      const combined = combineBoard(this.engine.board(now), [...codex, ...claude, ...openCode2, ...antigravity], now);
+      const data = this.orchestratorSessions?.().board(combined) ?? combined;
       const running = data.columns.running.cards;
       const present = new Set(running.map(card => card.session_id));
       this.runningOrder = this.runningOrder.filter(id => present.has(id));
@@ -295,27 +297,33 @@ export class BoardService {
     }
   }
 
+  private presentDetail(detail: SessionDetailPayload): SessionDetailPayload {
+    return { ...detail, title: this.orchestratorSessions?.().title(detail.session_id, detail.models[0]?.model) ?? detail.title,
+      kanban_history: this.history.get(detail.session_id, Date.now()) };
+  }
+
   async getOpenCode2SessionDetail(sessionId: string): Promise<SessionDetailPayload> {
     this.getBoard();
     if (!this.openCode2) return { source: "opencode", session_id: sessionId, title: "", directory: "", branch: null,
       repository_url: null, mrs: [], messages: [], models: [], kanban_history: [], exists: false };
     const detail = await this.openCode2.detail(sessionId);
-    return { ...detail, kanban_history: this.history.get(sessionId, Date.now()) };
+    return this.presentDetail(detail);
   }
 
   getSessionDetail(sessionId: string): SessionDetailPayload {
     if (sessionId.startsWith("antigravity:")) {
       this.getBoard();
-      return { ...this.antigravity.detail(sessionId), kanban_history: this.history.get(sessionId, Date.now()) };
+      return this.presentDetail(this.antigravity.detail(sessionId));
     }
     if (sessionId.startsWith("claude:")) {
       this.getBoard();
-      return { ...this.claude.detail(sessionId, Date.now()), kanban_history: this.history.get(sessionId, Date.now()) };
+      const detail = this.claude.detail(sessionId, Date.now());
+      return this.presentDetail(detail);
     }
     if (sessionId.startsWith("codex:")) {
       this.getBoard();
       const detail = this.codex.detail(sessionId, Date.now());
-      return { ...detail, kanban_history: this.history.get(sessionId, Date.now()) };
+      return this.presentDetail(detail);
     }
     const row = querySession(sessionId);
     const directory = this.engine.sessionDirectory(sessionId) ?? row?.directory ?? "";

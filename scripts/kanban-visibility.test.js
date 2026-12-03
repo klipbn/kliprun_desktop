@@ -81,7 +81,7 @@ async (page, base = "http://127.0.0.1:18857") => {
     await search.fill('');
     check(await p.getByTestId('column-count-running').innerText() === '1', 'Visible count');
     check(await p.getByRole('button', { name: 'Hidden (1)', exact: true }).count() === 1, 'One hidden family');
-    await p.keyboard.press('Control+3'); await p.getByTestId('office-page').waitFor();
+    await p.keyboard.press('Control+4'); await p.getByTestId('office-page').waitFor();
     check(await p.getByLabel('Find coworker', { exact: true }).locator('option').filter({ hasText: 'Implement search API' }).count() === 0, 'Parent absent from Office');
     check(await p.getByLabel('Find coworker', { exact: true }).locator('option').filter({ hasText: 'Run integration checks' }).count() === 0, 'Helper absent from Office');
     await p.reload(); await p.getByTestId('office-page').waitFor();
@@ -108,7 +108,7 @@ async (page, base = "http://127.0.0.1:18857") => {
     await click('Hidden (2)'); await click('Restore Implement search API'); await click('Close hidden cards');
     check(await card('ses_demo_search').isVisible() && await card('ses_demo_checks').count() === 0, 'Restoring parent retains separately hidden helper');
     await click('Hidden (1)'); await click('Restore Run integration checks'); await click('Close hidden cards');
-    await p.keyboard.press('Control+3'); await p.getByTestId('office-page').waitFor();
+    await p.keyboard.press('Control+4'); await p.getByTestId('office-page').waitFor();
     check(await p.getByLabel('Find coworker', { exact: true }).locator('option').filter({ hasText: 'Run integration checks' }).count() === 1, 'Restored helper in Office');
     await p.keyboard.press('Control+2');
     check(await card('ses_demo_search').getByTestId('card-project').first().innerText() === 'Мой проект', 'Project retained after restoring');

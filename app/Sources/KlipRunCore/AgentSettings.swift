@@ -41,9 +41,9 @@ public struct AgentSettings: Equatable {
         defaults.set(arguments, forKey: "agents.\(source).arguments")
     }
 
-    public static func workflowJSON(_ settings: [String: AgentSettings]) -> Data? {
+    public static func workflowJSON(_ settings: [String: AgentSettings], sources: [String] = ["opencode", "codex", "claude"]) -> Data? {
         var payload: [String: [String: Any]] = [:]
-        for source in ["opencode", "codex", "claude"] {
+        for source in sources {
             let value = settings[source] ?? AgentSettings()
             guard value.validationMessage == nil, let arguments = value.parsedArguments else { return nil }
             payload[source] = ["cliPath": value.cliPath, "model": value.model, "arguments": arguments]

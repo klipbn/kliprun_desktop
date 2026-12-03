@@ -26,7 +26,7 @@ async (page, base = 'http://127.0.0.1:18799') => {
   assert((await dialog.innerText()).includes('feature/empty-response') && !(await dialog.innerText()).includes('Target:'), 'Commit/push branch was lost');
   await dialog.getByRole('checkbox').check(); await dialog.getByRole('button', { name: 'Start workflow' }).click();
   await page.getByRole('button', { name: 'Kanban', exact: true }).click();
-  await page.getByRole('button', { name: 'Workflow', exact: true }).click();
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent('kliprun:navigate', {detail:'/workflow'})));
   await page.getByRole('button', { name: 'Accept result', exact: true }).waitFor({ timeout: 10000 });
   const run = (await read()).runs[0];
   assert(run.status === 'human_review', 'Did not reach human review');

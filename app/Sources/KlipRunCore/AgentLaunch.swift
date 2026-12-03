@@ -68,7 +68,14 @@ public struct AgentLaunch {
               argv.allSatisfy({ !$0.isEmpty && !$0.contains("\0") }),
               promptFile.hasPrefix("/"), !promptFile.contains("\0") else { return nil }
         let prompt = "Read the full Workflow task from \(promptFile). Follow all its instructions and complete the task."
-        let command = (argv + [prompt]).map(shellQuote).joined(separator: " ")
+        return interactive(source: source, argv: argv, message: prompt, home: home, inherited: inherited)
+    }
+
+    public static func interactive(source: String, argv: [String], message: String, home: String, inherited: [String: String]) -> Self? {
+        guard AgentSettings.sources.contains(source), !argv.isEmpty,
+              argv.allSatisfy({ !$0.isEmpty && !$0.contains("\0") }),
+              !message.isEmpty, message.rangeOfCharacter(from: .controlCharacters) == nil else { return nil }
+        let command = (argv + [message]).map(shellQuote).joined(separator: " ")
         return Self(arguments: ["-lic", "exec \(command)"], environment: environment(source: source, home: home, inherited: inherited))
     }
 

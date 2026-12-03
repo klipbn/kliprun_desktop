@@ -1,12 +1,13 @@
 import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 import { Check, ChevronDown, Search } from 'lucide-react';
+import './workflowPicker.css';
 
 type Option = { value: string; label: string };
 
 /** A viewport-bound menu, rendered outside the inspector's scrolling/clipping containers. */
-export function WorkflowPicker({ label, value, options, onChange, disabled = false, allowCustom = false, customValueName = 'model ID' }: {
-  label: string; value: string; options: Option[]; onChange: (value: string) => void; disabled?: boolean; allowCustom?: boolean; customValueName?: string;
+export function WorkflowPicker({ label, value, options, onChange, disabled = false, allowCustom = false, customValueName = 'model ID', customMaxLength = 256, statusText }: {
+  label: string; value: string; options: Option[]; onChange: (value: string) => void; disabled?: boolean; allowCustom?: boolean; customValueName?: string; customMaxLength?: number; statusText?: string;
 }) {
   const [open, setOpen] = useState(false), [query, setQuery] = useState(''), [active, setActive] = useState(0);
   const [position, setPosition] = useState<CSSProperties>({ left: -10000, top: 0 });
@@ -37,13 +38,17 @@ export function WorkflowPicker({ label, value, options, onChange, disabled = fal
   function place() {
     const anchor = trigger.current?.getBoundingClientRect(); if (!anchor) return;
     if (anchor.bottom <= 8 || anchor.top >= window.innerHeight - 8) { close(); return; }
-    const inspector = trigger.current?.closest('.workflow-inspector-content')?.getBoundingClientRect();
+    const inspector = trigger.current?.closest('.workflow-inspector-content, .orch-task-scroll, .orch-detail-body')?.getBoundingClientRect();
     if (inspector && (anchor.bottom <= inspector.top || anchor.top >= inspector.bottom)) { close(); return; }
-    const margin = 8, gap = 5, width = Math.min(Math.max(anchor.width, 360), window.innerWidth - margin * 2);
-    const below = window.innerHeight - anchor.bottom - margin - gap, above = anchor.top - margin - gap;
+    const modal = trigger.current?.closest('dialog[open]')?.getBoundingClientRect();
+    const margin = 8, gap = 5;
+    const left = (modal?.left ?? 0) + margin, right = (modal?.right ?? window.innerWidth) - margin;
+    const width = Math.min(Math.max(anchor.width, 360), right - left);
+    const below = (modal?.bottom ?? window.innerHeight) - anchor.bottom - margin - gap;
+    const above = anchor.top - (modal?.top ?? 0) - margin - gap;
     const useAbove = below < 220 && above > below;
     setPosition({ width, maxHeight: Math.max(0, Math.min(340, useAbove ? above : below)),
-      left: Math.max(margin, Math.min(anchor.left, window.innerWidth - width - margin)),
+      left: Math.max(left, Math.min(anchor.left, right - width)),
       ...(useAbove ? { bottom: window.innerHeight - anchor.top + gap } : { top: anchor.bottom + gap }) });
   }
 
@@ -70,12 +75,12 @@ export function WorkflowPicker({ label, value, options, onChange, disabled = fal
   }, [open, highlighted, query]);
 
   return <div className="workflow-picker">
-    <button ref={trigger} type="button" className="workflow-picker-trigger" aria-label={label} title={selected}
+    <button ref={trigger} type="button" className="workflow-picker-trigger" aria-label={label} aria-describedby={id + '-value'} title={selected}
       disabled={disabled} aria-haspopup="listbox" aria-expanded={open && !disabled} aria-controls={open ? id : undefined}
       onClick={() => open ? close(true) : show()}
       onKeyDown={event => {
         if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); if (!open) show(); else (input.current ?? list.current)?.focus(); }
-      }}><span>{selected}</span><ChevronDown aria-hidden="true" /></button>
+      }}><span id={id + '-value'}>{selected}</span><ChevronDown aria-hidden="true" /></button>
     {open && !disabled && createPortal(<div ref={popup} className="workflow-picker-popup" style={position}
       onKeyDown={event => {
         event.stopPropagation();
@@ -91,9 +96,10 @@ export function WorkflowPicker({ label, value, options, onChange, disabled = fal
       }}>
       {searchable && <div className="workflow-picker-search"><Search aria-hidden="true" /><input ref={input} role="combobox"
         aria-label={`Search ${label.toLocaleLowerCase()}`} aria-expanded={true} aria-controls={id} aria-autocomplete="list"
-        aria-activedescendant={highlighted >= 0 ? `${id}-${highlighted}` : undefined} maxLength={allowCustom ? 256 : undefined}
+        aria-activedescendant={highlighted >= 0 ? `${id}-${highlighted}` : undefined} maxLength={allowCustom ? customMaxLength : undefined}
         placeholder={allowCustom ? `Search or enter a ${customValueName}…` : 'Search…'} value={query}
         onChange={event => { setQuery(event.target.value); setActive(0); }} /></div>}
+      {statusText && <p className="workflow-picker-status" role="status">{statusText}</p>}
       <div ref={list} id={id} className="workflow-picker-options" role="listbox" aria-label={`${label} choices`}
         tabIndex={searchable ? undefined : -1} aria-activedescendant={highlighted >= 0 ? `${id}-${highlighted}` : undefined}>
         {items.map((option, index) => <button type="button" role="option" key={option.value} id={`${id}-${index}`} tabIndex={-1}
@@ -103,6 +109,6 @@ export function WorkflowPicker({ label, value, options, onChange, disabled = fal
         </button>)}
         {!items.length && <p role="status">No matching options</p>}
       </div>
-    </div>, document.body)}
+    </div>, trigger.current?.closest('dialog[open]') ?? document.body)}
   </div>;
 }

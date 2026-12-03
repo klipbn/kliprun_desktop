@@ -3,7 +3,7 @@ import { CircleHelp, X } from "lucide-react";
 
 const groups = [
   { title: "Navigate", shortcuts: [
-    ["Sessions", "⌃ 1"], ["Kanban board", "⌃ 2"], ["Office", "⌃ 3"], ["Git", "⌃ 4"], ["Workflow", "⌃ 5"], ["Usage", "⌃ 6"], ["Statistics", "⌃ 7"],
+    ["Sessions", "⌃ 1"], ["Kanban board", "⌃ 2"], ["Orchestrator", "⌃ 3"], ["Office", "⌃ 4"], ["Git", "⌃ 5"], ["Usage", "⌃ 6"], ["Statistics", "⌃ 7"],
     ["Find session", "⌘ ⇧ F"], ["Settings", "⌘ ,"],
   ] },
   { title: "Files & editing", shortcuts: [

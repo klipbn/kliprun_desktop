@@ -92,7 +92,7 @@ async (page, base = "http://127.0.0.1:18839") => {
     await view('All sessions');
     await p.getByLabel('Search sessions', { exact: true }).fill('cache'); check(await p.locator('.sw-row').count() === 1, 'Search');
     await p.getByLabel('Session agent', { exact: true }).selectOption('opencode'); check(await p.getByText('No matching sessions', {exact:true}).isVisible(), 'Empty filter'); await click('Clear filters');
-    for (const [i,path] of ['/sessions','/','/office','/git','/workflow','/usage','/stats'].entries()) {
+    for (const [i,path] of ['/sessions','/','/orchestrator','/office','/git','/usage','/stats'].entries()) {
       await p.keyboard.press(`Control+${i+1}`); await p.waitForFunction(expected=>location.pathname===expected,path);
     }
     await p.keyboard.press('Control+2'); check(await p.locator('aside[aria-label="Recent sessions"]').count() === 0, 'Kanban sidebar removed');

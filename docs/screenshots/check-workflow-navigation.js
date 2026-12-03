@@ -11,13 +11,15 @@ async (page, base = 'http://127.0.0.1:18796') => {
     await page.goto(`${base}/workflow`);
     const canvas = page.getByTestId('workflow-canvas');
     await canvas.waitFor();
+    await page.keyboard.press('Control+3');
+    await page.waitForURL(url => url.pathname === '/orchestrator');
     await page.keyboard.press('Control+5');
-    assert(page.url().endsWith('/workflow'), 'Control+5 did not open Workflow');
+    await page.waitForURL(url => url.pathname === '/git');
     await page.keyboard.press('Control+6');
     await page.waitForURL(url => url.pathname === '/usage');
     await page.keyboard.press('Control+7');
     await page.waitForURL(url => url.pathname === '/stats');
-    await page.keyboard.press('Control+5');
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent('kliprun:navigate', {detail:'/workflow'})));
     await canvas.waitFor();
     const hideList = page.getByRole('button', { name: 'Hide workflow list', exact: true });
     if (await hideList.count()) await hideList.click();

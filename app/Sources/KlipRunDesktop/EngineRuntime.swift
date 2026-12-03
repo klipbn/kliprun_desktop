@@ -34,7 +34,7 @@ final class EngineRuntime: ObservableObject {
         child.environment = EngineEnvironment.make(inherited: ProcessInfo.processInfo.environment,
                                                    token: token, statePath: support.path)
         let agentSettings = Dictionary(uniqueKeysWithValues: AgentSettings.sources.map { ($0, AgentSettings(source: $0, defaults: .standard)) })
-        if let data = AgentSettings.workflowJSON(agentSettings) {
+        if let data = AgentSettings.workflowJSON(agentSettings, sources: AgentSettings.sources) {
             child.environment?["KLIPRUN_AGENT_SETTINGS"] = String(decoding: data, as: UTF8.self)
         }
         child.environment?["KLIPRUN_VISIBLE_AGENTS"] = "1"
@@ -85,7 +85,7 @@ final class EngineRuntime: ObservableObject {
     }
 
     func updateAgentSettings(_ settings: [String: AgentSettings]) async {
-        guard let baseURL, let data = AgentSettings.workflowJSON(settings) else { return }
+        guard let baseURL, let data = AgentSettings.workflowJSON(settings, sources: AgentSettings.sources) else { return }
         var request = URLRequest(url: baseURL.appendingPathComponent("api/workflows/agent-settings"))
         request.httpMethod = "POST"
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")

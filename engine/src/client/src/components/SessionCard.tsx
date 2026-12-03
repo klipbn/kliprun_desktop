@@ -120,6 +120,9 @@ export const SessionCard = memo(function SessionCard({ card, depth, selectedId, 
         </button>
       </div>
 
+      {card.orchestrator && <a className="pl-6 text-xs text-accent" href={'/orchestrator?task='+encodeURIComponent(card.orchestrator.taskId)}
+        onClick={e=>{e.stopPropagation();e.preventDefault();window.history.pushState(null,'',e.currentTarget.href);window.dispatchEvent(new PopStateEvent('popstate'));}}>
+        Orchestrator · {card.orchestrator.stage[0].toUpperCase()+card.orchestrator.stage.slice(1)}</a>}
       <div className="flex items-center gap-1 pl-6 min-w-0 text-[11px] text-text-secondary" title={`Project: ${projectName}`} data-testid="card-project">
         <Folder className="w-3 h-3 shrink-0" /><span className="truncate">{projectName}</span>
       </div>
