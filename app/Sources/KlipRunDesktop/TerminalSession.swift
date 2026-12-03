@@ -18,6 +18,10 @@ final class TerminalSession: NSObject, ObservableObject, Identifiable, LocalProc
     var sessionID: String?
     private(set) var codexSessionPrefix: String?
     private(set) var hasCodexSessionTitle = false
+    var orchestratorInput: (() -> Void)?
+    var lastHumanInput = Date.distantPast
+    var manualInput = OrchestratorManualInput()
+    var reportedOrchestratorSession: String?
     private var appliedTheme = ""
     var reportedCodexObservation: String?
     /// Latest `OSC 7501` run state from a Codex TUI; approvals are visible only here.

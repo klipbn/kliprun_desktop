@@ -1,17 +1,18 @@
 import { chmod, mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
 import type { AgentNode, StepResult, WorkflowAgent, WorkflowAgentSettings, WorkflowAttempt, WorkflowRun } from '@shared/workflow';
 import { AgentProtocol } from './protocol';
 export { AgentProtocol } from './protocol';
 import { agentEnvironment, command } from './process';
 import { VISIBLE_SOURCES, type VisibleAgents, type VisibleSource } from './visible';
 
-export type AgentSettingsMap = Record<WorkflowAgent, WorkflowAgentSettings>;
+export type AgentSettingsMap = Record<WorkflowAgent, WorkflowAgentSettings> & {antigravity?:WorkflowAgentSettings};
 export function parseAgentSettings(raw: unknown): AgentSettingsMap {
   const values = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {};
   const result = {} as AgentSettingsMap;
-  for (const source of ['codex', 'opencode', 'claude'] as const) {
+  for (const source of ['codex', 'opencode', 'claude', 'antigravity'] as const) {
+    if(source==='antigravity' && !values.antigravity) continue;
     const value = (values[source] ?? { cliPath: '', model: '', arguments: [] }) as WorkflowAgentSettings;
     if (!value || typeof value.cliPath !== 'string' || value.cliPath.length > 4096 || value.cliPath.includes('\0') || value.cliPath.startsWith('-') || typeof value.model !== 'string' || value.model.length > 256 || value.model.includes('\0') ||
       !Array.isArray(value.arguments) || value.arguments.length > 100 || !value.arguments.every(v => typeof v === 'string' && v.length < 4096 && !v.includes('\0'))) throw Error('Invalid desktop agent settings.');
@@ -91,8 +92,20 @@ export async function recoverAgentResult(_run: WorkflowRun, node: AgentNode, att
 }
 const VISIBLE_NOTE = 'This session runs in a terminal tab the user is watching, and they can approve tool permissions there. Complete the whole task in this one turn; end your turn only with the final answer. If you are truly blocked, begin the final answer with NEEDS_INPUT: and explain what is needed.';
 // Each firing gets its own file: Codex also reports helper turns (such as thread titles) that must not be mistaken for the answer.
-const HOOK_SCRIPT = '#!/bin/sh\ntmp="$(mktemp "$(dirname "$0")/done-XXXXXXXX")" || exit 1\nif [ "$#" -gt 0 ]; then printf \'%s\' "$1" > "$tmp"; else cat > "$tmp"; fi\nmv "$tmp" "$tmp.json"\n';
+export const HOOK_SCRIPT = '#!/bin/sh\ntmp="$(mktemp "$(dirname "$0")/done-XXXXXXXX")" || exit 1\nif [ "$#" -gt 0 ]; then printf \'%s\' "$1" > "$tmp"; else cat > "$tmp"; fi\nmv "$tmp" "$tmp.json"\n';
 const exists = (pid: number) => { try { process.kill(pid, 0); return true; } catch (error) { return (error as NodeJS.ErrnoException).code === 'EPERM'; } };
+
+/** A forkpty tab owns its process group. Recheck its start stamp before signalling it. */
+export async function stopTerminalProcess(pid:number, stamp?:string, commandMarker?:string) {
+  if(pid<=1 || pid===process.pid || !stamp)return;
+  const current=await processStamp(pid);
+  if(!current || current.slice(0,24)!==stamp.slice(0,24) || commandMarker&&!current.includes(commandMarker))return;
+  const group=Number((await command(['/bin/ps','-p',String(pid),'-o','pgid=']).catch(()=>'' )).trim());
+  const target=group===pid?-pid:pid;
+  try{process.kill(target,'SIGTERM');}catch{return;}
+  for(let i=0;i<6&&exists(target);i++)await Bun.sleep(250);
+  if(exists(target))try{process.kill(target,'SIGKILL');}catch{/* Already closed. */}
+}
 
 /** Reconcile hook evidence even when the engine that launched the terminal is gone. */
 async function consumeVisibleCompletion(attempt: WorkflowAttempt): Promise<AgentProtocol | undefined> {
@@ -144,14 +157,7 @@ async function runVisible(visible: VisibleAgents, stateDirectory: string, run: W
   attempt.lastActivityAt = Date.now(); if (source === 'claude') attempt.sessionId = `claude:${claudeSession}`; persist();
   const exit = (code: number, error?: string) => record(directory, 'exit.json', { code, finishedAt: Date.now(), ...(error ? { error } : {}) });
   const stop = async () => {
-    // forkpty gives the terminal its own process group. Never signal the app/engine's group.
-    if (attempt.processStamp && (await processStamp(pid))?.slice(0, 24) === attempt.processStamp.slice(0, 24)) {
-      const group = Number((await command(['/bin/ps', '-p', String(pid), '-o', 'pgid=']).catch(() => '')).trim());
-      const target = group === pid ? -pid : pid;
-      try { process.kill(target, 'SIGTERM'); } catch { /* already closed */ }
-      for (let i = 0; i < 6 && exists(target); i++) await Bun.sleep(250);
-      if (exists(target)) try { process.kill(target, 'SIGKILL'); } catch { /* already closed */ }
-    }
+    await stopTerminalProcess(pid,attempt.processStamp);
     await exit(130, 'Interrupted.');
   };
   let closedAt = 0;
@@ -216,19 +222,41 @@ export function createAgentAdapter(stateDirectory: string, visible?: VisibleAgen
   };
 }
 
-export async function availableModels(settings: AgentSettingsMap): Promise<Record<WorkflowAgent, string[]>> {
-  const models: Record<WorkflowAgent, Set<string>> = { codex: new Set(), opencode: new Set(), claude: new Set(['sonnet', 'opus', 'haiku']) };
-  for (const source of ['codex', 'opencode', 'claude'] as const) if (settings[source].model) models[source].add(settings[source].model);
+export async function availableCodexModels(configuredModel: string): Promise<string[]> {
+  const home = process.env.CODEX_HOME ?? join(homedir(), '.codex');
+  const paths = new Set<string>();
   try {
-    const cache = JSON.parse(await readFile(join(process.env.CODEX_HOME ?? join(homedir(), '.codex'), 'models_cache.json'), 'utf8'));
-    for (const entry of cache.models ?? []) if (typeof entry.slug === 'string' && entry.visibility !== 'hidden') models.codex.add(entry.slug);
-  } catch { /* Model IDs can still be entered manually, as in desktop settings. */ }
-  try {
+    const config = Bun.TOML.parse(await readFile(join(home, 'config.toml'), 'utf8')) as { model_catalog_json?: unknown };
+    const path = config.model_catalog_json;
+    if (typeof path === 'string' && path.trim()) paths.add(resolve(home, path.replace(/^~\//, homedir() + '/')));
+  } catch { /* Codex can run without a user config. */ }
+  paths.add(join(home, 'models_cache.json'));
+  const models = new Set(configuredModel ? [configuredModel] : []);
+  for (const path of paths) {
+    try {
+      const catalog = JSON.parse(await readFile(path, 'utf8'));
+      if (!Array.isArray(catalog?.models)) continue;
+      for (const entry of catalog.models) {
+        if (typeof entry?.slug === 'string' && entry.slug.trim() && entry.visibility !== 'hide' && entry.visibility !== 'hidden') {
+          models.add(entry.slug);
+        }
+      }
+      break;
+    } catch { /* Try the default cache when the configured catalog is unavailable. */ }
+  }
+  return [...models];
+}
+
+export async function availableModels(settings: AgentSettingsMap, includeOpenCode = true): Promise<Record<WorkflowAgent, string[]>> {
+  const codex = await availableCodexModels(settings.codex.model);
+  const models = { opencode: new Set<string>(), claude: new Set(['sonnet', 'opus', 'haiku']) };
+  for (const source of ['opencode', 'claude'] as const) if (settings[source].model) models[source].add(settings[source].model);
+  if (includeOpenCode) try {
     const cli = settings.opencode.cliPath.trim().replace(/^~\//, `${homedir()}/`) || 'opencode';
     const output = await command([cli, 'models'], { timeout: 10_000 });
     for (const line of output.split('\n')) if (/^[\w.-]+\/[^\s]+$/.test(line.trim())) models.opencode.add(line.trim());
   } catch { /* Offline/missing agents do not prevent editing a workflow. */ }
-  return { codex: [...models.codex], opencode: [...models.opencode], claude: [...models.claude] };
+  return { codex, opencode: [...models.opencode], claude: [...models.claude] };
 }
 export async function readAttemptResponses(stateDirectory: string, runId: string, attemptId: string) {
   const path = join(attemptDirectory(stateDirectory, runId, attemptId), 'response.json');

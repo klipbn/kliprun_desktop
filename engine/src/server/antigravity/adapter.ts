@@ -92,6 +92,14 @@ export class AntigravityAdapter {
 
   constructor(readonly home = antigravityHome()) {}
   setProcesses(processes: AntigravityProcess[]): void { this.processes = processes; }
+  completedTurn(sessionId: string) {
+    const id = sessionId.replace(/^antigravity:/, "");
+    const row = antigravityConversation(this.home,id);
+    if (!row || row.summary.status !== "CASCADE_RUN_STATUS_IDLE" || row.summary.killed || row.summary.busy || !row.summary.steps) return;
+    const {summary,entries}=row;
+    return {sessionId,at:summary.session.updated_at,key:"agy:"+summary.lastInput+":"+summary.steps,
+      message:entries.find(e=>e.message.role==="assistant")?.message.text??""};
+  }
   terminalLinks(): TerminalLink[] { return this.links; }
   historyCards(): CardPayload[] { return this.confirmed; }
 

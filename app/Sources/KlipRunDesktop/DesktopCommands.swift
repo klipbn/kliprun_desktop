@@ -59,9 +59,9 @@ struct DesktopCommands: Commands {
         CommandMenu("Navigate") {
             Button("Sessions") { store.showPage("/sessions") }.keyboardShortcut("1", modifiers: .control)
             Button("Kanban") { store.showPage("/") }.keyboardShortcut("2", modifiers: .control)
-            Button("Office") { store.showPage("/office") }.keyboardShortcut("3", modifiers: .control)
-            Button("Git") { store.showPage("/git") }.keyboardShortcut("4", modifiers: .control)
-            Button("Workflow") { store.showPage("/workflow") }.keyboardShortcut("5", modifiers: .control)
+            Button("Orchestrator") { store.showPage("/orchestrator") }.keyboardShortcut("3", modifiers: .control)
+            Button("Office") { store.showPage("/office") }.keyboardShortcut("4", modifiers: .control)
+            Button("Git") { store.showPage("/git") }.keyboardShortcut("5", modifiers: .control)
             Button("Usage") { store.showPage("/usage") }.keyboardShortcut("6", modifiers: .control)
             Button("Statistics") { store.showPage("/stats") }.keyboardShortcut("7", modifiers: .control)
             Divider()

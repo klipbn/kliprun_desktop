@@ -181,6 +181,16 @@ export class OpenCode2Adapter {
     return this.lastLiveTerminals;
   }
 
+  completedTurn(sessionId: string) {
+    const id = sessionId.replace(/^opencode2:/, "");
+    const row = this.sessions.get(id);
+    if (!row?.time.idle || this.active.has(id) || this.attention.has(id) || !row.outcome) return;
+    const reply = this.messages.get(id)?.findLast(m => m.type === "assistant" && m.time.completed);
+    return {sessionId, at: row.time.idle, key: "opencode:" + row.time.idle,
+      error:row.outcome==="succeeded"?undefined:scrub(reply?.type==="assistant" ? reply.error?.message??"OpenCode turn "+row.outcome : "OpenCode turn "+row.outcome),
+      message: reply?.type === "assistant" ? reply.content.filter(p=>p.type==="text").map(p=>p.text).join("\n") : ""};
+  }
+
   terminalLinks(): TerminalLink[] {
     const links: TerminalLink[] = [];
     for (const [id, pid] of this.lastLiveTerminals?.sessionPids ?? []) {

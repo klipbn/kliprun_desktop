@@ -4541,5 +4541,546 @@
       "remote": "origin",
       "branch": "feature/empty-response"
     }
+  },
+  "orchestrator": {
+    "tasks": [
+      {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "slug": "improve-search-suggestions",
+        "title": "Improve search suggestions",
+        "description": "Improve search suggestions.",
+        "directory": "/Users/demo/Projects/atlas",
+        "stages": {
+          "plan": {
+            "enabled": true,
+            "agent": "claude",
+            "model": "demo-plan",
+            "pauseAfter": true
+          },
+          "implementation": {
+            "enabled": true,
+            "agent": "codex",
+            "model": "demo-code",
+            "pauseAfter": false
+          },
+          "review": {
+            "enabled": true,
+            "agent": "claude",
+            "model": "demo-plan",
+            "pauseAfter": true
+          }
+        },
+        "maxReturns": 3,
+        "closeTerminals": "on_done",
+        "supervisor": {
+          "enabled": false,
+          "agent": "codex",
+          "model": "",
+          "intervalMin": 20,
+          "alertAfter": 2,
+          "onAlert": "notify"
+        },
+        "createdAt": 1791892800000,
+        "updatedAt": 1791979140000,
+        "revision": 1,
+        "order": 0,
+        "archived": false,
+        "previousRuns": [],
+        "run": null,
+        "column": "todo"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000002",
+        "slug": "add-keyboard-navigation",
+        "title": "Add keyboard navigation",
+        "description": "Keep the search field focused when moving through suggestions with the arrow keys.",
+        "directory": "/Users/demo/Projects/atlas",
+        "stages": {
+          "plan": {
+            "enabled": true,
+            "agent": "claude",
+            "model": "demo-plan",
+            "pauseAfter": true
+          },
+          "implementation": {
+            "enabled": true,
+            "agent": "codex",
+            "model": "demo-code",
+            "pauseAfter": false
+          },
+          "review": {
+            "enabled": true,
+            "agent": "claude",
+            "model": "demo-plan",
+            "pauseAfter": true
+          }
+        },
+        "maxReturns": 3,
+        "closeTerminals": "on_done",
+        "supervisor": {
+          "enabled": false,
+          "agent": "codex",
+          "model": "",
+          "intervalMin": 20,
+          "alertAfter": 2,
+          "onAlert": "notify"
+        },
+        "createdAt": 1791892800000,
+        "updatedAt": 1791979080000,
+        "revision": 1,
+        "order": 1,
+        "archived": false,
+        "previousRuns": [],
+        "run": {
+          "id": "00000000-0000-4000-8000-000000000002-run",
+          "startedAt": 1791977400000,
+          "stage": "plan",
+          "status": "waiting_human",
+          "round": 1,
+          "returns": 0,
+          "hold": null,
+          "attempts": [
+            {
+              "id": "00000000-0000-4000-8000-000000000002-a0",
+              "launchId": "00000000-0000-4000-8000-000000000002-tab0",
+              "stage": "plan",
+              "round": 1,
+              "agent": "claude",
+              "model": "demo-plan",
+              "status": "done",
+              "startedAt": 1791977700000,
+              "finishedAt": 1791978000000,
+              "outputFile": "PLAN.md",
+              "promptFile": "prompts/demo.md",
+              "turnEnds": 1,
+              "warnings": [],
+              "pid": 45100
+            }
+          ],
+          "folder": {
+            "key": "/Users/demo/Projects/atlas",
+            "root": "/Users/demo/Projects/atlas",
+            "branch": "main"
+          },
+          "supervisor": {
+            "checks": 0,
+            "consecutiveAlerts": 0
+          },
+          "wait": {
+            "reason": "gate",
+            "message": "Plan ready for review",
+            "since": 1791979150000
+          }
+        },
+        "column": "plan"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000003",
+        "slug": "cache-project-previews",
+        "title": "Cache project previews",
+        "description": "Cache project previews.",
+        "directory": "/Users/demo/Projects/atlas",
+        "stages": {
+          "plan": {
+            "enabled": true,
+            "agent": "claude",
+            "model": "demo-plan",
+            "pauseAfter": true
+          },
+          "implementation": {
+            "enabled": true,
+            "agent": "codex",
+            "model": "demo-code",
+            "pauseAfter": false
+          },
+          "review": {
+            "enabled": true,
+            "agent": "claude",
+            "model": "demo-plan",
+            "pauseAfter": true
+          }
+        },
+        "maxReturns": 3,
+        "closeTerminals": "on_done",
+        "supervisor": {
+          "enabled": false,
+          "agent": "codex",
+          "model": "",
+          "intervalMin": 20,
+          "alertAfter": 2,
+          "onAlert": "notify"
+        },
+        "createdAt": 1791892800000,
+        "updatedAt": 1791979020000,
+        "revision": 1,
+        "order": 2,
+        "archived": false,
+        "previousRuns": [],
+        "run": {
+          "id": "00000000-0000-4000-8000-000000000003-run",
+          "startedAt": 1791977400000,
+          "stage": "implementation",
+          "status": "running",
+          "round": 1,
+          "returns": 0,
+          "hold": null,
+          "attempts": [
+            {
+              "id": "00000000-0000-4000-8000-000000000003-a0",
+              "launchId": "00000000-0000-4000-8000-000000000003-tab0",
+              "stage": "plan",
+              "round": 1,
+              "agent": "claude",
+              "model": "demo-plan",
+              "status": "done",
+              "startedAt": 1791977700000,
+              "finishedAt": 1791978000000,
+              "outputFile": "PLAN.md",
+              "promptFile": "prompts/demo.md",
+              "turnEnds": 1,
+              "warnings": [],
+              "pid": 45200
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000003-a1",
+              "launchId": "00000000-0000-4000-8000-000000000003-tab1",
+              "stage": "implementation",
+              "round": 1,
+              "agent": "codex",
+              "model": "demo-code",
+              "status": "running",
+              "startedAt": 1791978060000,
+              "finishedAt": null,
+              "outputFile": "IMPLEMENTATION-1.md",
+              "promptFile": "prompts/demo.md",
+              "turnEnds": 1,
+              "warnings": [],
+              "pid": 45201
+            }
+          ],
+          "folder": {
+            "key": "/Users/demo/Projects/atlas",
+            "root": "/Users/demo/Projects/atlas",
+            "branch": "main"
+          },
+          "supervisor": {
+            "checks": 0,
+            "consecutiveAlerts": 0
+          }
+        },
+        "column": "implementation"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000004",
+        "slug": "refresh-search-results",
+        "title": "Refresh search results",
+        "description": "Refresh search results.",
+        "directory": "/Users/demo/Projects/atlas",
+        "stages": {
+          "plan": {
+            "enabled": true,
+            "agent": "claude",
+            "model": "demo-plan",
+            "pauseAfter": true
+          },
+          "implementation": {
+            "enabled": true,
+            "agent": "codex",
+            "model": "demo-code",
+            "pauseAfter": false
+          },
+          "review": {
+            "enabled": true,
+            "agent": "claude",
+            "model": "demo-plan",
+            "pauseAfter": true
+          }
+        },
+        "maxReturns": 3,
+        "closeTerminals": "on_done",
+        "supervisor": {
+          "enabled": false,
+          "agent": "codex",
+          "model": "",
+          "intervalMin": 20,
+          "alertAfter": 2,
+          "onAlert": "notify"
+        },
+        "createdAt": 1791892800000,
+        "updatedAt": 1791978960000,
+        "revision": 1,
+        "order": 3,
+        "archived": false,
+        "previousRuns": [],
+        "run": {
+          "id": "00000000-0000-4000-8000-000000000004-run",
+          "startedAt": 1791977400000,
+          "stage": "implementation",
+          "status": "queued",
+          "round": 1,
+          "returns": 0,
+          "hold": null,
+          "attempts": [],
+          "folder": {
+            "key": "/Users/demo/Projects/atlas",
+            "root": "/Users/demo/Projects/atlas",
+            "branch": "main"
+          },
+          "supervisor": {
+            "checks": 0,
+            "consecutiveAlerts": 0
+          }
+        },
+        "column": "implementation",
+        "queuePosition": 1,
+        "queuedBehind": "Cache project previews"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000005",
+        "slug": "check-import-validation",
+        "title": "Check import validation",
+        "description": "Check import validation.",
+        "directory": "/Users/demo/Projects/atlas",
+        "stages": {
+          "plan": {
+            "enabled": true,
+            "agent": "claude",
+            "model": "demo-plan",
+            "pauseAfter": true
+          },
+          "implementation": {
+            "enabled": true,
+            "agent": "codex",
+            "model": "demo-code",
+            "pauseAfter": false
+          },
+          "review": {
+            "enabled": true,
+            "agent": "claude",
+            "model": "demo-plan",
+            "pauseAfter": true
+          }
+        },
+        "maxReturns": 3,
+        "closeTerminals": "on_done",
+        "supervisor": {
+          "enabled": false,
+          "agent": "codex",
+          "model": "",
+          "intervalMin": 20,
+          "alertAfter": 2,
+          "onAlert": "notify"
+        },
+        "createdAt": 1791892800000,
+        "updatedAt": 1791978900000,
+        "revision": 1,
+        "order": 4,
+        "archived": false,
+        "previousRuns": [],
+        "run": {
+          "id": "00000000-0000-4000-8000-000000000005-run",
+          "startedAt": 1791977400000,
+          "stage": "review",
+          "status": "running",
+          "round": 1,
+          "returns": 0,
+          "hold": null,
+          "attempts": [
+            {
+              "id": "00000000-0000-4000-8000-000000000005-a0",
+              "launchId": "00000000-0000-4000-8000-000000000005-tab0",
+              "stage": "plan",
+              "round": 1,
+              "agent": "claude",
+              "model": "demo-plan",
+              "status": "done",
+              "startedAt": 1791977700000,
+              "finishedAt": 1791978000000,
+              "outputFile": "PLAN.md",
+              "promptFile": "prompts/demo.md",
+              "turnEnds": 1,
+              "warnings": [],
+              "pid": 45400
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000005-a1",
+              "launchId": "00000000-0000-4000-8000-000000000005-tab1",
+              "stage": "implementation",
+              "round": 1,
+              "agent": "codex",
+              "model": "demo-code",
+              "status": "done",
+              "startedAt": 1791978060000,
+              "finishedAt": 1791978360000,
+              "outputFile": "IMPLEMENTATION-1.md",
+              "promptFile": "prompts/demo.md",
+              "turnEnds": 1,
+              "warnings": [],
+              "pid": 45401
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000005-a2",
+              "launchId": "00000000-0000-4000-8000-000000000005-tab2",
+              "stage": "review",
+              "round": 1,
+              "agent": "claude",
+              "model": "demo-plan",
+              "status": "running",
+              "startedAt": 1791978420000,
+              "finishedAt": null,
+              "outputFile": "REVIEW-1.md",
+              "promptFile": "prompts/demo.md",
+              "turnEnds": 1,
+              "warnings": [],
+              "pid": 45402
+            }
+          ],
+          "folder": {
+            "key": "/Users/demo/Projects/atlas",
+            "root": "/Users/demo/Projects/atlas",
+            "branch": "main"
+          },
+          "supervisor": {
+            "checks": 0,
+            "consecutiveAlerts": 0
+          }
+        },
+        "column": "review"
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000006",
+        "slug": "restore-panel-width",
+        "title": "Restore panel width",
+        "description": "Restore panel width.",
+        "directory": "/Users/demo/Projects/atlas",
+        "stages": {
+          "plan": {
+            "enabled": true,
+            "agent": "claude",
+            "model": "demo-plan",
+            "pauseAfter": true
+          },
+          "implementation": {
+            "enabled": true,
+            "agent": "codex",
+            "model": "demo-code",
+            "pauseAfter": false
+          },
+          "review": {
+            "enabled": true,
+            "agent": "claude",
+            "model": "demo-plan",
+            "pauseAfter": true
+          }
+        },
+        "maxReturns": 3,
+        "closeTerminals": "on_done",
+        "supervisor": {
+          "enabled": false,
+          "agent": "codex",
+          "model": "",
+          "intervalMin": 20,
+          "alertAfter": 2,
+          "onAlert": "notify"
+        },
+        "createdAt": 1791892800000,
+        "updatedAt": 1791978840000,
+        "revision": 1,
+        "order": 5,
+        "archived": false,
+        "previousRuns": [],
+        "run": {
+          "id": "00000000-0000-4000-8000-000000000006-run",
+          "startedAt": 1791977400000,
+          "stage": "review",
+          "status": "completed",
+          "round": 1,
+          "returns": 0,
+          "hold": null,
+          "attempts": [
+            {
+              "id": "00000000-0000-4000-8000-000000000006-a0",
+              "launchId": "00000000-0000-4000-8000-000000000006-tab0",
+              "stage": "plan",
+              "round": 1,
+              "agent": "claude",
+              "model": "demo-plan",
+              "status": "done",
+              "startedAt": 1791977700000,
+              "finishedAt": 1791978000000,
+              "outputFile": "PLAN.md",
+              "promptFile": "prompts/demo.md",
+              "turnEnds": 1,
+              "warnings": [],
+              "pid": 45500,
+              "closedAt": 1791978840000
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000006-a1",
+              "launchId": "00000000-0000-4000-8000-000000000006-tab1",
+              "stage": "implementation",
+              "round": 1,
+              "agent": "codex",
+              "model": "demo-code",
+              "status": "done",
+              "startedAt": 1791978060000,
+              "finishedAt": 1791978360000,
+              "outputFile": "IMPLEMENTATION-1.md",
+              "promptFile": "prompts/demo.md",
+              "turnEnds": 1,
+              "warnings": [],
+              "pid": 45501,
+              "closedAt": 1791978840000
+            },
+            {
+              "id": "00000000-0000-4000-8000-000000000006-a2",
+              "launchId": "00000000-0000-4000-8000-000000000006-tab2",
+              "stage": "review",
+              "round": 1,
+              "agent": "claude",
+              "model": "demo-plan",
+              "status": "done",
+              "startedAt": 1791978420000,
+              "finishedAt": 1791978720000,
+              "outputFile": "REVIEW-1.md",
+              "promptFile": "prompts/demo.md",
+              "turnEnds": 1,
+              "warnings": [],
+              "pid": 45502,
+              "closedAt": 1791978840000
+            }
+          ],
+          "folder": {
+            "key": "/Users/demo/Projects/atlas",
+            "root": "/Users/demo/Projects/atlas",
+            "branch": "main"
+          },
+          "supervisor": {
+            "checks": 0,
+            "consecutiveAlerts": 0
+          }
+        },
+        "column": "done"
+      }
+    ],
+    "selection": {},
+    "files": {
+      "PLAN.md": "---\nkliprun: plan\nstatus: done\n---\n# Keyboard navigation\n\n## Acceptance criteria\n\n- Preserve focus in the search box.\n- Arrow keys change the active suggestion.\n\n## Verification\n\nExercise the list with the keyboard at desktop and compact widths.\n",
+      "TASK.md": "# Add keyboard navigation\n\nKeep search suggestions accessible.\n"
+    },
+    "models": {
+      "claude": [
+        "demo-plan"
+      ],
+      "codex": [
+        "demo-code"
+      ],
+      "opencode": [
+        "demo/code"
+      ],
+      "antigravity": [
+        "demo-low"
+      ]
+    }
   }
 }

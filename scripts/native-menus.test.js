@@ -19,10 +19,10 @@ async (page, base='http://127.0.0.1:19876') => {
     await capable('new-project');await send('new-project');await p.getByRole('dialog').waitFor();
     check(await p.getByRole('heading',{name:'New project',exact:true}).isVisible(),'File menu opens project form');
     await capable('cancel-dialog');await send('cancel-dialog');await p.getByRole('dialog').waitFor({state:'hidden'});
-    await p.keyboard.press('Control+3');await send('find-session');await p.getByRole('searchbox',{name:'Search sessions',exact:true}).waitFor();
+    await p.keyboard.press('Control+4');await send('find-session');await p.getByRole('searchbox',{name:'Search sessions',exact:true}).waitFor();
     check(p.url().endsWith('/sessions'),'Find session navigates');
     check(await p.getByRole('searchbox',{name:'Search sessions',exact:true}).evaluate(e=>document.activeElement===e),'Find session focuses search');
-    await p.keyboard.press('Control+4');await p.getByRole('tab',{name:'Files',exact:true}).click();
+    await p.keyboard.press('Control+5');await p.getByRole('tab',{name:'Files',exact:true}).click();
     await p.getByRole('treeitem',{name:'src',exact:true}).focus();await p.keyboard.press('ArrowRight');
     await p.getByRole('treeitem',{name:'Open file src/search.py',exact:true}).click();
     const editor=p.getByRole('textbox',{name:'Edit src/search.py',exact:true});await editor.waitFor();

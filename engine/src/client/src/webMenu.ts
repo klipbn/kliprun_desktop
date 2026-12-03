@@ -13,7 +13,7 @@ const selectors = {
   'close-details': 'button[aria-label="Close details"]',
   shortcuts: 'button[aria-label="Keyboard shortcuts"]',
 } as const;
-const searchField = () => visible<HTMLInputElement | HTMLSelectElement>('.sw-search input, .git-tree-search input, .git-history-search input, input[aria-label="Filter files"], select[aria-label="Find coworker"]');
+const searchField = () => visible<HTMLInputElement | HTMLSelectElement>('.orch-toolbar input[type=search], .sw-search input, .git-tree-search input, .git-history-search input, input[aria-label="Filter files"], select[aria-label="Find coworker"]');
 const editor = () => visible<HTMLElement>('.repository-file-editor');
 
 export function webMenuState(): WebMenuState {

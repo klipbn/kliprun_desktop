@@ -4,7 +4,7 @@
 
 KlipRun is a macOS app for observing OpenCode and Codex sessions and starting new agents in embedded terminal tabs. Preserve the existing dark Kanban, Office, Statistics, and details design. Keep fixed UI copy in English; display user-provided session titles and project names as received.
 
-The bundled engine reads the agents' existing stores. Its API must stay on loopback and require the app-generated token. A selected card may switch an already visible terminal to its matching agent; selecting a card must not open a hidden terminal dock. Match terminal tabs to sessions using process evidence, and keep ambiguous Codex matches unresolved. Workflow Claude and Codex cards are the one case where the app opens a terminal tab by itself (engine `launches` → `DesktopStore.openWorkflowTerminal`); their completion comes from the CLI's own turn-complete hook, never from terminal silence.
+The bundled engine reads the agents' existing stores. Its API must stay on loopback and require the app-generated token. A selected card may switch an already visible terminal to its matching agent; selecting a card must not open a hidden terminal dock. Match terminal tabs to sessions using process evidence, and keep ambiguous Codex matches unresolved. Workflow Claude/Codex cards and Orchestrator stages may open their own terminal tabs. Claude and Codex use their CLI turn-complete hooks. OpenCode and Antigravity Orchestrator stages use exact session identity and a provider-reported turn end. Orchestrator checks the current stage file, round and verdict before advancing. Terminal silence is never completion evidence.
 
 ## Where to work
 
@@ -15,6 +15,7 @@ The bundled engine reads the agents' existing stores. Its API must stay on loopb
 | Agent processes and terminal colors | `app/Sources/KlipRunDesktop/TerminalSession.swift`, `app/Sources/KlipRunCore/AgentLaunch.swift` |
 | Native ↔ web selection and actions | `app/Sources/KlipRunDesktop/KlipRunWebView.swift`, `engine/src/client/src/nativeBridge.ts` |
 | Notifications | `app/Sources/KlipRunDesktop/PopupNotifications.swift`, `OriginalNotificationView.swift` |
+| Orchestrator tasks, prompts, leases and visible launches | `engine/src/server/orchestrator/`, `engine/src/shared/orchestrator.ts`, `engine/src/client/src/orchestrator/` and `DesktopStore.swift` |
 | Read-only session engine and API | `engine/src/server/`; shared payload types in `engine/src/shared/` |
 | Kanban, Office, Statistics, help | `engine/src/client/src/`; Office art in `office/appearance.tsx` and `office.css` |
 | Terminal dependency | `vendor/SwiftTerm/` is vendored upstream code; keep its license and avoid unrelated formatting |

@@ -3,7 +3,7 @@ import { realpath, stat } from 'node:fs/promises';
 import { isAbsolute } from 'node:path';
 import { activeRun, parseWorkflow } from '@shared/workflow';
 import { gitRoot, gitStatus } from '../git';
-import { availableModels, parseAgentSettings, readAttemptResponses } from './agents';
+import { availableCodexModels, availableModels, parseAgentSettings, readAttemptResponses } from './agents';
 import type { WorkflowRunner } from './runner';
 import type { VisibleAgents } from './visible';
 import type { WorkflowStore } from './store';
@@ -12,7 +12,7 @@ import type { WorkflowManagementAction } from '@shared/workflowPresentation';
 export function registerWorkflowRoutes(parent: Hono, runner: WorkflowRunner, store: WorkflowStore, stateDirectory: string, visible?: VisibleAgents) {
   const app = new Hono();
   let settings = parseAgentSettings(JSON.parse(process.env.KLIPRUN_AGENT_SETTINGS ?? '{}'));
-  let catalog: Awaited<ReturnType<typeof availableModels>> | undefined;
+  let catalog: ReturnType<typeof availableModels> | undefined;
   app.onError((error, c) => c.json({ error: error.message }, 409));
   app.use('*', async (c, next) => {
     c.header('Cache-Control', 'no-store');
@@ -55,7 +55,12 @@ export function registerWorkflowRoutes(parent: Hono, runner: WorkflowRunner, sto
       b.inspectorWidth !== undefined && (!Number.isFinite(b.inspectorWidth) || b.inspectorWidth < 260 || b.inspectorWidth > 800)) return c.json({error:'Invalid pane dimensions.'},400);
     store.setUI(b); return c.json(store.ui());
   });
-  app.get('/models', async c => { catalog ??= await availableModels(settings); return c.json({ models: catalog, settings }); });
+  app.get('/models', async c => {
+    const current = settings;
+    if (catalog) return c.json({ models: { ...(await catalog), codex: await availableCodexModels(current.codex.model) }, settings: current });
+    catalog = availableModels(current);
+    return c.json({ models: await catalog, settings: current });
+  });
   app.post('/agent-settings', async c => { settings = parseAgentSettings(await c.req.json()); catalog = undefined; return c.json({ ok: true }); });
   app.get('/workspace', async c => {
     const directory = c.req.query('directory');
@@ -99,4 +104,5 @@ export function registerWorkflowRoutes(parent: Hono, runner: WorkflowRunner, sto
     return c.json(responses);
   });
   parent.route('/api/workflows', app);
+  return () => settings;
 }

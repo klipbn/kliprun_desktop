@@ -37,6 +37,7 @@ export interface MrLink {
 }
 
 export interface CardPayload {
+  orchestrator?: { taskId: string; stage: import('./orchestrator').StageKey | 'supervisor'; round: number; current: boolean; originalTitle: string };
   source: SessionSource;
   session_id: string;
   directory: string;

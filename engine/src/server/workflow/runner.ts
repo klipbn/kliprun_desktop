@@ -36,6 +36,16 @@ export class WorkflowRunner {
   private jobs = new Map<string, { controller: AbortController; promise: Promise<void> }>();
   private starting = new Set<string>();
   private preparing = false;
+  private preparingFolder?: string;
+  externalFolderOwner?: (key: string) => string | undefined;
+  folderOwner(key: string) {
+    const overlaps = (folder: string) => folder === key || folder.startsWith(key + '/') || key.startsWith(folder + '/');
+    if (this.preparingFolder && overlaps(this.preparingFolder)) return 'Workflow';
+    for (const doc of this.documents.values()) {
+      const run = activeRun(doc);
+      if (run && overlaps(run.workspace.root ?? run.workspace.directory)) return doc.definition.name;
+    }
+  }
   constructor(private store: WorkflowStore, private adapters: WorkflowAdapters) {
     for (const doc of store.list()) {
       const run = activeRun(doc);
@@ -110,14 +120,15 @@ export class WorkflowRunner {
     try {
       const definition = structuredClone(doc.definition);
       this.assertFolderAvailable(definition.directory);
-      const workspace = await this.adapters.prepare(definition, directory => this.assertFolderAvailable(directory));
+      const workspace = await this.adapters.prepare(definition, directory => { this.assertFolderAvailable(directory); this.preparingFolder = directory; });
       this.assertFolderAvailable(workspace.root ?? workspace.directory);
       const run: WorkflowRun = { id: crypto.randomUUID(), workflowId: id, snapshot: definition, workspace, publicationAuthorized,
         status: 'running', currentNodeId: workflowOrder(definition)[0], attempts: [], latest: {}, returns: {}, feedback: '', startedAt: Date.now(), publicationReceipts: {}, agentSettings: settings ? structuredClone(settings) : undefined };
       doc.runs.unshift(run); this.persist(doc); this.launch(doc, run); return structuredClone(run);
-    } finally { this.preparing = false; this.starting.delete(id); }
+    } finally { this.preparing = false; this.preparingFolder = undefined; this.starting.delete(id); }
   }
   private assertFolderAvailable(directory: string) {
+    if (this.externalFolderOwner?.(directory)) throw Error("An Orchestrator task owns this working folder.");
     for (const doc of this.documents.values()) {
       const run = activeRun(doc); if (!run) continue;
       const folder = run.workspace.root ?? run.workspace.directory;

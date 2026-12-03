@@ -17,6 +17,11 @@ import { QuotaService, registerQuotaRoutes } from "./quota";
 import { registerGitRoutes } from "./routes/git";
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import { OrchestratorStore } from './orchestrator/store';
+import { OrchestratorRunner } from './orchestrator/runner';
+import { registerOrchestrator } from './orchestrator/routes';
+import { storedTurns } from './orchestrator/storedTurns';
+import { SessionIndex } from './orchestrator/sessionIndex';
 import { WorkflowStore } from './workflow/store';
 import { WorkflowRunner } from './workflow/runner';
 import { createAgentAdapter, ownedProcessAlive, recoverAgentResult } from './workflow/agents';
@@ -77,10 +82,61 @@ const workflowStore = new WorkflowStore(join(workflowState, 'workflows.sqlite3')
 // Only the desktop app can show terminal tabs; without it, agents run headless.
 const visibleAgents = process.env.KLIPRUN_VISIBLE_AGENTS === '1' ? new VisibleAgents() : undefined;
 const workflows = new WorkflowRunner(workflowStore, {
-  prepare: prepareWorkspace, inspect: inspectWorkspace, validateFiles: validateOutputFiles,
+  prepare: (flow, claim) => prepareWorkspace(flow, key => {
+    claim(key);
+    orchestrator.writerStarted(key);
+  }),
+  inspect: inspectWorkspace, validateFiles: validateOutputFiles,
   agent: createAgentAdapter(workflowState, visibleAgents), publish: publishWorkflow, isAlive: ownedProcessAlive, recover: recoverAgentResult,
 });
-registerWorkflowRoutes(app, workflows, workflowStore, workflowState, visibleAgents);
+const agentSettings = registerWorkflowRoutes(app, workflows, workflowStore, workflowState, visibleAgents);
+const orchestratorStore = new OrchestratorStore(join(workflowState,'orchestrator.sqlite3'));
+const orchestrator = new OrchestratorRunner(orchestratorStore, workflowState, agentSettings);
+workflows.externalFolderOwner = key => orchestrator.owner(key);
+orchestrator.workflowOwner = key => workflows.folderOwner(key);
+let sessionIndex = new SessionIndex(orchestrator.list());
+orchestrator.onChange = () => { sessionIndex = new SessionIndex(orchestrator.list()); service.invalidate(); };
+service.orchestratorSessions = () => sessionIndex;
+statistics.present = result => sessionIndex.statistics(result);
+orchestrator.sessionForAntigravityPID = pid => {
+  const matches = service.antigravity.terminalLinks().filter(link => link.pid === pid);
+  return matches.length === 1 ? matches[0].session_id : undefined;
+};
+orchestrator.storeTurn = storedTurns(openCode2, service.antigravity, agentSettings);
+
+function cardForSession(id: string) {
+  const rows = Object.values(service.getBoard().data.columns).flatMap(column => column.cards);
+  for (const card of rows) {
+    if (card.session_id === id) return card;
+    rows.push(...card.children);
+  }
+}
+async function orchestratorMessages(id: string) {
+  const detail = id.startsWith('opencode2:') ? await service.getOpenCode2SessionDetail(id) : service.getSessionDetail(id);
+  return detail.messages.slice().sort((a, b) => (b.completed ?? b.created ?? 0) - (a.completed ?? a.created ?? 0));
+}
+orchestrator.inspectActivity = async attempt => {
+  if (!attempt.sessionId) return {};
+  const card = cardForSession(attempt.sessionId);
+  return {
+    at: card?.last_event_at, turns: card?.message_count, tokens: card?.tokens_total, context: card?.context?.percent,
+    messages: (await orchestratorMessages(attempt.sessionId)).slice(0, 30).reverse(),
+  };
+};
+orchestrator.actualModel = id => cardForSession(id)?.model_ref ?? undefined;
+orchestrator.lastAgentResponse = async attempt => {
+  if (!attempt.sessionId) return;
+  const messages = await orchestratorMessages(attempt.sessionId);
+  return messages.find(m => m.role === 'assistant' && (m.completed ?? m.created ?? 0) >= attempt.startedAt && m.text.trim())?.text;
+};
+registerOrchestrator(app, orchestrator);
+let ticking = false;
+const orchestratorTimer = setInterval(async () => {
+  if (ticking) return;
+  ticking = true;
+  try { await orchestrator.tick(); } catch (error) { console.warn('[orchestrator]', error); }
+  finally { ticking = false; }
+}, 1000);
 
 app.all("/api/*", c => {
   c.header("Cache-Control", "no-store");
@@ -116,6 +172,9 @@ async function shutdown() {
   closeAllSSEConnections();
   watcher.stop();
   service.stop();
+  clearInterval(orchestratorTimer);
+  await orchestrator.shutdown();
+  orchestratorStore.close();
   await workflows.close();
   workflowStore.close();
   await statistics.close();

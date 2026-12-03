@@ -43,6 +43,8 @@ final class DesktopStore: ObservableObject {
     private var resumingSessions = Set<String>()
     private var openCode2SessionIDs = OpenCode2SessionIDs()
     private var workflowTerminals: [String: Int] = [:]
+    private var orchestratorTabs: [String: (task: String, terminal: Int)] = [:]
+    private var orchestratorMonitor: Any?
     private var handledLaunches = Set<String>()
     private var shownAttention = Set<String>()
 
@@ -95,6 +97,14 @@ final class DesktopStore: ObservableObject {
         updater.restoreAfterUpdate()
         updater.startBackgroundChecks()
         runtime.start()
+        orchestratorMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            MainActor.assumeIsolated {
+                if let self, let terminal = self.terminal(for: self.selectedTerminalID),
+                   event.window === terminal.view.window, !event.modifierFlags.contains(.command),
+                   terminal.view.window?.firstResponder === terminal.view { terminal.orchestratorInput?() }
+            }
+            return event
+        }
         loop = Task { [weak self] in
             while !Task.isCancelled {
                 await self?.refresh()
@@ -105,6 +115,7 @@ final class DesktopStore: ObservableObject {
 
     func stop() {
         loop?.cancel(); loop = nil
+        if let orchestratorMonitor { NSEvent.removeMonitor(orchestratorMonitor); self.orchestratorMonitor = nil }
         updater.stopBackgroundChecks()
         terminals.forEach { $0.terminate() }
         runtime.stop()
@@ -113,6 +124,7 @@ final class DesktopStore: ObservableObject {
     private func refresh() async {
         guard let baseURL = runtime.baseURL else { error = runtime.error; return }
         let api = DesktopAPI(baseURL: baseURL, token: runtime.token)
+        await refreshOrchestrator(api)
         // Workflow notifications must not depend on the visible web view or session-store health.
         if let workflows: WorkflowStatusSnapshot = try? await api.get("api/workflows/status?host=desktop") {
             for notice in workflowTracker.observe(workflows.notices) {
@@ -263,7 +275,8 @@ final class DesktopStore: ObservableObject {
     }
 
     func showPage(_ path: String) {
-        guard ["/sessions", "/", "/git", "/stats", "/office", "/usage", "/workflow"].contains(path) else { return }
+        let linkedTask = path.hasPrefix("/orchestrator?task=") && UUID(uuidString: String(path.dropFirst("/orchestrator?task=".count))) != nil
+        guard linkedTask || ["/sessions", "/", "/git", "/stats", "/office", "/usage", "/workflow", "/orchestrator"].contains(path) else { return }
         terminalExpanded = false
         guard webReady, let webView else { pendingWebPage = path; return }
         webView.evaluateJavaScript("window.kliprunPendingNavigation = '\(path)'; window.dispatchEvent(new CustomEvent('kliprun:navigate', { detail: '\(path)' }));")
@@ -418,6 +431,7 @@ final class DesktopStore: ObservableObject {
             guard alert.runModal() == .alertFirstButtonReturn else { return }
             terminal.terminate()
         }
+        orchestratorTabs = orchestratorTabs.filter { $0.value.terminal != id }
         terminals.removeAll { $0.id == id }
         pinnedTerminalIDs.remove(id)
         var dock = terminalDock
@@ -624,5 +638,111 @@ final class DesktopStore: ObservableObject {
             return ProcessTree.terminalChildren(of: ProcessInfo.processInfo.processIdentifier,
                                                 in: String(decoding: output, as: UTF8.self))
         } catch { return 0 }
+    }
+}
+
+private struct OrchestratorStatus: Decodable {
+    struct Launch: Decodable {
+        let launchId, taskId, source, directory, title, message, promptFile: String
+        let argv: [String]
+        let foreground: Bool
+    }
+    struct Send: Decodable { let sendId, launchId, text: String; let interrupt: Bool }
+    struct Rename: Decodable { let launchId, title: String; let done: Bool; let inputContext: String? }
+    struct Notice: Decodable { let id, taskId, text: String }
+    let launches: [Launch]
+    let sends: [Send]
+    let closes: [String]
+    let renames: [Rename]
+    let notices: [Notice]
+}
+
+extension DesktopStore {
+    func showOrchestratorTerminal(_ launchID: String) {
+        guard let tab = orchestratorTabs[launchID] else { return }
+        selectTerminalTab(tab.terminal)
+    }
+
+    private func refreshOrchestrator(_ api: DesktopAPI) async {
+        guard let status: OrchestratorStatus = try? await api.get("api/orchestrator/status?host=desktop") else { return }
+        for launch in status.launches {
+            if let tab = orchestratorTabs[launch.launchId], let terminal = terminal(for: tab.terminal) {
+                _ = await api.orchestrator("claim", ["launchId": launch.launchId, "pid": terminal.pid])
+                continue
+            }
+            guard UUID(uuidString: launch.launchId) != nil, UUID(uuidString: launch.taskId) != nil,
+                  launch.directory.hasPrefix("/"), FileManager.default.fileExists(atPath: launch.promptFile),
+                  let agent = AgentLaunch.interactive(source: launch.source, argv: launch.argv, message: launch.message,
+                    home: FileManager.default.homeDirectoryForCurrentUser.path, inherited: ProcessInfo.processInfo.environment) else {
+                _ = await api.orchestrator("reject", ["launchId": launch.launchId, "reason": "Invalid launch or missing prompt file."])
+                continue
+            }
+            let select = launch.foreground || orchestratorTabs.values.contains { $0.task == launch.taskId && $0.terminal == selectedTerminalID }
+            let tab = TerminalSession(id: nextTerminalID, source: launch.source, directory: launch.directory, launch: agent,
+                name: launch.title, preferences: preferences, onExit: { [weak self] id in
+                    self?.closeTerminal(id)
+                    Task { _ = await api.orchestrator("closed", ["launchId": launch.launchId]) }
+                })
+            nextTerminalID += 1
+            orchestratorTabs[launch.launchId] = (launch.taskId, tab.id)
+            tab.orchestratorInput = { [weak tab] in
+                guard let tab else { return }
+                tab.lastHumanInput = Date()
+                if tab.manualInput.firstInput() {
+                    Task { if !(await api.orchestrator("input", ["launchId": launch.launchId])) { tab.manualInput.retry() } }
+                }
+            }
+            tab.view.onPaste = tab.orchestratorInput
+            terminals.append(tab)
+            if select { selectTerminalTab(tab.id) }
+            if !(await api.orchestrator("claim", ["launchId": launch.launchId, "pid": tab.pid])) {
+                tab.terminate()
+            }
+        }
+        for rename in status.renames {
+            guard let owned = orchestratorTabs[rename.launchId], let tab = terminal(for: owned.terminal) else { continue }
+            if tab.title != rename.title { tab.rename(rename.title) }
+            tab.manualInput.observeStage(rename.done ? rename.inputContext : nil)
+            if ["codex", "antigravity"].contains(tab.source), let id = tab.sessionID, id != tab.reportedOrchestratorSession,
+               await api.orchestrator("session", ["launchId": rename.launchId, "sessionId": id]) { tab.reportedOrchestratorSession = id }
+        }
+        for send in status.sends {
+            let key = "orchestrator.sent." + send.sendId
+            if defaults.bool(forKey: key) { _ = await api.orchestrator("sent", ["sendId": send.sendId, "ok": true]); continue }
+            guard let owned = orchestratorTabs[send.launchId], let tab = terminal(for: owned.terminal), tab.isRunning else {
+                _ = await api.orchestrator("sent", ["sendId": send.sendId, "ok": false, "reason": "The terminal closed."])
+                continue
+            }
+            let idle = Date().timeIntervalSince(tab.lastHumanInput)
+            if idle < 10 { continue }
+            guard let text = OrchestratorInput.paste(send.text, owned: true, idle: idle) else {
+                _ = await api.orchestrator("sent", ["sendId": send.sendId, "ok": false, "reason": "Invalid terminal message."])
+                continue
+            }
+            if send.interrupt {
+                tab.view.send(txt: "\u{1b}")
+                try? await Task.sleep(for: .milliseconds(500))
+                guard tab.isRunning, Date().timeIntervalSince(tab.lastHumanInput) >= 10 else { continue }
+            }
+            defaults.set(true, forKey: key)
+            tab.view.send(txt: text)
+            _ = await api.orchestrator("sent", ["sendId": send.sendId, "ok": true])
+        }
+        for id in status.closes {
+            if let owned = orchestratorTabs[id], let tab = terminal(for: owned.terminal) { tab.terminate() }
+            _ = await api.orchestrator("closed", ["launchId": id])
+        }
+        for notice in status.notices {
+            guard UUID(uuidString: notice.taskId) != nil else { continue }
+            let key = "orchestrator.notice." + notice.id
+            guard !defaults.bool(forKey: key) else { continue }
+            defaults.set(true, forKey: key)
+            let popup = AgentNotification(sessionID: "orchestrator:" + notice.taskId, title: notice.text, kind: .input,
+                revision: Date().timeIntervalSince1970 * 1000, actionLabel: "Open task")
+            notifications.show(popup) { [weak self] in
+                NSApp.activate(ignoringOtherApps: true)
+                self?.showPage("/orchestrator?task=" + notice.taskId)
+            }
+        }
     }
 }

@@ -55,9 +55,9 @@ export function parseDaemonProcesses(output: string): string[] {
   return pids;
 }
 
-export async function scanProcessCommand(args: string[]): Promise<string> {
+export async function scanProcessCommand(args: string[], timeoutMs = 2500): Promise<string> {
   const proc = Bun.spawn(args, { stdout: "pipe", stderr: "ignore" });
-  const timeout = setTimeout(() => proc.kill(), 2500);
+  const timeout = setTimeout(() => proc.kill(), timeoutMs);
   try {
     const output = await new Response(proc.stdout).text();
     const code = await proc.exited;

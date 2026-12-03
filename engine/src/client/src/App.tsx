@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ArrowDownToLine, BarChart3, Building2, Columns3, Folder, Gauge, GitBranch, PanelRightOpen, PanelTopClose, PanelTopOpen, Settings2, SquareTerminal, Workflow as WorkflowIcon } from "lucide-react";
+import { ListTree, ArrowDownToLine, BarChart3, Building2, Columns3, Folder, Gauge, GitBranch, PanelRightOpen, PanelTopClose, PanelTopOpen, Settings2, SquareTerminal } from "lucide-react";
 import type { CardPayload, ColumnKey } from "@shared/types";
 import { sessionCards } from "@shared/readTracker";
 import { linkedSessionId } from "@shared/sessionLink";
@@ -32,13 +32,14 @@ const Statistics = lazy(() => import("./statistics/Statistics"));
 const Office = lazy(() => import("./office/Office"));
 const Usage = lazy(() => import("./quota/Usage"));
 const Git = lazy(() => import("./git/Git"));
+const Orchestrator = lazy(() => import("./orchestrator/Orchestrator"));
 const Workflow = lazy(() => import("./workflow/Workflow"));
 const HEADER_BUTTON = "toolbar-button flex h-8 w-8 shrink-0 items-center justify-center rounded-md border transition-colors hover:border-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60";
 const FILTER_LABELS = { project: "All projects", agent: "All agents", model: "All models" };
 const FILTER_CONTROL = "min-w-0 rounded border border-border bg-surface px-2 py-1.5 text-xs text-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent";
 
 function currentPage() {
-  return window.location.pathname === "/workflow" ? "workflow" : window.location.pathname === "/sessions" ? "sessions" : window.location.pathname === "/git" ? "git" : window.location.pathname === "/stats" ? "stats" : window.location.pathname === "/office" ? "office" : window.location.pathname === "/usage" ? "usage" : "board";
+  return window.location.pathname === "/orchestrator" ? "orchestrator" : window.location.pathname === "/workflow" ? "workflow" : window.location.pathname === "/sessions" ? "sessions" : window.location.pathname === "/git" ? "git" : window.location.pathname === "/stats" ? "stats" : window.location.pathname === "/office" ? "office" : window.location.pathname === "/usage" ? "usage" : "board";
 }
 
 function ConnectionIndicator(state: "connecting" | "live" | "polling", error: string | null) {
@@ -173,6 +174,11 @@ export default function App() {
     window.history.pushState(null, "", "/git");
     setPage("git");
   }, []);
+  const openOrchestrator = useCallback((path = "/orchestrator") => {
+    if (window.location.pathname === "/stats") statisticsSearch.current = window.location.search;
+    window.history.pushState(null, "", path); setPage("orchestrator");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  }, []);
   const openWorkflow = useCallback(() => {
     if (window.location.pathname === "/stats") statisticsSearch.current = window.location.search;
     window.history.pushState(null, "", "/workflow"); setPage("workflow");
@@ -184,17 +190,18 @@ export default function App() {
     else if (path === "/office") openOffice();
     else if (path === "/usage") openUsage();
     else if (path === "/git") openGit();
+    else if (path.split("?")[0] === "/orchestrator") openOrchestrator(path);
     else if (path === "/workflow") openWorkflow();
-  }), [backToBoard, openStatistics, openOffice, openUsage, openGit, openSessions, openWorkflow]);
+  }), [backToBoard, openStatistics, openOffice, openUsage, openGit, openSessions, openWorkflow, openOrchestrator]);
   useEffect(() => {
     const navigate = (event: KeyboardEvent) => {
       if (!event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || document.querySelector("dialog[open]")) return;
-      const action = [openSessions, backToBoard, openOffice, openGit, openWorkflow, openUsage, openStatistics][Number(event.key) - 1];
+      const action = [openSessions, backToBoard, openOrchestrator, openOffice, openGit, openUsage, openStatistics][Number(event.key) - 1];
       if (action) { event.preventDefault(); action(); }
     };
     window.addEventListener("keydown", navigate);
     return () => window.removeEventListener("keydown", navigate);
-  }, [openSessions, backToBoard, openOffice, openGit, openUsage, openStatistics, openWorkflow]);
+  }, [openSessions, backToBoard, openOrchestrator, openOffice, openGit, openUsage, openStatistics]);
   const menuActions = useRef({ newProject: () => {}, findSession: () => {}, refresh: () => {} });
   menuActions.current = {
     newProject: () => { openSessions(); setSessionMenuRequest("new-project"); },
@@ -310,9 +317,9 @@ export default function App() {
             {[
               { id: "sessions", label: "Sessions", page: "sessions", icon: Folder, shortcut: 1, onClick: openSessions },
               { id: "kanban", label: "Kanban", page: "board", icon: Columns3, shortcut: 2, onClick: backToBoard },
-              { id: "office", label: "Office", page: "office", icon: Building2, shortcut: 3, onClick: page === "office" ? backToBoard : openOffice },
-              { id: "git", label: "Git", page: "git", icon: GitBranch, shortcut: 4, onClick: openGit },
-              { id: "workflow", label: "Workflow", page: "workflow", icon: WorkflowIcon, shortcut: 5, onClick: openWorkflow },
+              { id: "orchestrator", label: "Orchestrator", page: "orchestrator", icon: ListTree, shortcut: 3, onClick: () => openOrchestrator() },
+              { id: "office", label: "Office", page: "office", icon: Building2, shortcut: 4, onClick: page === "office" ? backToBoard : openOffice },
+              { id: "git", label: "Git", page: "git", icon: GitBranch, shortcut: 5, onClick: openGit },
               { id: "usage", label: "Usage", page: "usage", icon: Gauge, shortcut: 6, onClick: page === "usage" ? backToBoard : openUsage },
               { id: "statistics", label: "Statistics", page: "stats", icon: BarChart3, shortcut: 7, onClick: showStatistics ? backToBoard : openStatistics },
             ].map(item => <button key={item.id} type="button" onClick={item.onClick} aria-label={item.label}
@@ -356,6 +363,10 @@ export default function App() {
         </Suspense>
         {selectedId && <DetailsPanel sessionId={selectedId} onClose={closeDetails} />}
       </main>}
+
+      {page === "orchestrator" && <Suspense fallback={<div className="p-4">Loading tasks…</div>}>
+        <Orchestrator directories={gitDirectories} cards={catalogCards} openSession={id => { openSessions(); select(id); }} />
+      </Suspense>}
 
       {page === "workflow" && <Suspense fallback={<div className="p-4 text-text-secondary">Loading workflows…</div>}>
         <Workflow directories={gitDirectories} onGit={openGit} />

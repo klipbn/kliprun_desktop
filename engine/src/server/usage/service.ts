@@ -14,6 +14,7 @@ import { parseRecentSessionsQuery } from "./recent";
 export interface StatsOptions { path: string; historyPath: string; opencodePath: string; codexHome: string; claudeHome: string; antigravityHome: string; openCode2URL?: string }
 /** All history parsing and aggregation stays off the board's server thread. */
 export class StatsService {
+  present?: (result: unknown) => unknown;
   private worker!: Worker;
   private readonly options: StatsOptions;
   private sequence = 0;
@@ -71,7 +72,8 @@ export class StatsService {
     if (this.initializationFailed) { this.worker.terminate(); this.start(); }
     await this.ready;
     if (this.closed) throw new Error("Statistics service stopped");
-    return this.send(op, { filters, ...extra });
+    const result = await this.send(op, { filters, ...extra });
+    return this.present ? this.present(result) : result;
   }
   async close(): Promise<void> {
     if (this.closed) return;
