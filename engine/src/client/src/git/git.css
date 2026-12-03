@@ -1,5 +1,10 @@
 .git-workspace{position:relative;flex:1;min-height:0;display:flex;flex-direction:column;background:var(--theme-background);color:var(--theme-text);font-size:12px}
 .git-workspace button,.git-workspace input,.git-workspace select,.git-workspace textarea{font:inherit}
+.git-toolbar .files-open{min-width:30px;max-width:min(200px,26vw);gap:6px;border-color:transparent;background:transparent}
+.files-open svg{flex-shrink:0}.files-open span,.files-pin span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.files-pins{display:flex;flex:1;min-width:0;align-items:center;gap:4px}.files-pins:not(:empty){border-left:1px solid var(--theme-border);padding-left:6px}
+.git-toolbar .files-pin{height:24px;flex-shrink:0;font-size:11px;padding:0 8px}
+.git-toolbar button[aria-pressed=true]{color:var(--theme-accent);background:var(--theme-raised)}
 .git-workspace button:focus-visible,.git-workspace select:focus-visible,.git-workspace input:focus-visible,.git-workspace textarea:focus-visible,.git-workspace summary:focus-visible{outline:2px solid var(--theme-accent);outline-offset:-2px}
 .git-workspace button:disabled{opacity:.4;cursor:default}
 .git-toolbar{display:flex;align-items:center;gap:5px;height:36px;min-height:36px;padding:4px 10px;border-bottom:1px solid var(--theme-border);background:var(--theme-surface);flex-shrink:0}

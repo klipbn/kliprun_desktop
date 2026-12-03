@@ -8,13 +8,13 @@ import { registerGitRoutes } from "../routes/git";
 
 const homes: string[] = [];
 afterEach(() => { for (const path of homes.splice(0)) rmSync(path, { recursive: true, force: true }); });
-function fixture() {
+function fixture(repository = true) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "kliprun-files-"))); homes.push(root);
   const git = (...args: string[]) => {
     const result = Bun.spawnSync(["git", "-C", root, ...args]);
     if (result.exitCode) throw new Error(result.stderr.toString());
   };
-  git("init", "-q");
+  if (repository) git("init", "-q");
   const app = new Hono(); registerGitRoutes(app);
   const get = (route: string, path?: string) => app.request(`/api/git/${route}?${new URLSearchParams({ directory: root, ...(path ? { path } : {}) })}`);
   const save = (body: Record<string, unknown>, headers = {}) => app.request("/api/git/file", { method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify({ directory: root, ...body }) });
@@ -375,4 +375,57 @@ test("file actions reject unsafe paths, nested repositories, foreign origins and
   expect((await action({ action: "ignore", path: "file.txt" })).ok).toBe(false);
   expect(readFileSync(join(outside, "private"), "utf8")).toBe("private");
   expect(readFileSync(join(root, "file.txt"), "utf8")).toBe("keep");
+});
+
+test("a plain folder supports browsing, searching, editing and moving before explicit Git initialization", async () => {
+  const { root, app, get, save, action } = fixture(false);
+  mkdirSync(join(root, "src")); writeFileSync(join(root, "src", "note.md"), "first");
+  const initialize = (directory: string, headers = {}) => app.request("/api/git/init", {
+    method: "POST", headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify({ directory }),
+  });
+  expect(await (await get("folder")).json()).toEqual({ root, repository: false });
+  expect(await (await get("files")).json()).toMatchObject({ directories: ["src"], files: [] });
+  expect(await (await get("files", "src")).json()).toMatchObject({ files: ["src/note.md"] });
+  const search = await app.request(`/api/git/files?${new URLSearchParams({directory: root, search: "NOTE"})}`);
+  expect(await search.json()).toMatchObject({ files: ["src/note.md"] });
+  const file = await (await get("file", "src/note.md")).json() as GitFileContent;
+  expect((await save({path: file.path, revision: file.revision, content: "second"})).status).toBe(200);
+  expect((await save({path: file.path, revision: file.revision, content: "stale"})).status).toBe(409);
+  expect((await action({action: "move", path: file.path, destination: "note.md"})).status).toBe(200);
+  expect((await action({action: "ignore", path: "note.md"})).ok).toBe(false);
+  expect((await initialize(root, { Origin: "https://example.invalid" })).status).toBe(403);
+  expect((await get("status")).status).toBe(404);
+  expect(await (await initialize(root)).json()).toEqual({ root, repository: true });
+  expect(await (await get("status")).json()).toMatchObject({ root, unborn: true, files: [{path: "note.md"}] });
+  expect(await (await get("file", "note.md")).json()).toMatchObject({ content: "second" });
+  expect(await (await initialize(join(root, "src"))).json()).toEqual({ root, repository: true });
+  expect((await initialize(join(root, "missing"))).ok).toBe(false);
+});
+
+test("plain folder operations preserve nested repository and symlink boundaries", async () => {
+  const { root, app, get, action } = fixture(false);
+  const nested = join(root, "nested");
+  mkdirSync(nested); Bun.spawnSync(["git", "-C", nested, "init", "-q"]);
+  writeFileSync(join(nested, "inside.md"), "nested");
+  symlinkSync(nested, join(root, "linked")); writeFileSync(join(root, "outside.md"), "outer");
+  expect(await (await get("files")).json()).toMatchObject({ files: ["outside.md"], directories: [] });
+  expect((await get("file", "nested/inside.md")).ok).toBe(false);
+  expect((await get("file", "linked/inside.md")).ok).toBe(false);
+  expect((await action({action: "move", path: "outside.md", destination: "nested/moved.md"})).ok).toBe(false);
+  expect((await app.request(`/api/git/folder?${new URLSearchParams({directory: join(nested, ".git")})}`)).ok).toBe(false);
+});
+
+test("plain folders stay usable without the Git executable and exclude bare repository metadata", async () => {
+  const { root, get } = fixture(false);
+  const bare = join(root, "archive.git");
+  expect(Bun.spawnSync(["git", "init", "--bare", "-q", bare]).exitCode).toBe(0);
+  writeFileSync(join(root, "note.txt"), "local text");
+  const original = process.env.PATH;
+  try {
+    process.env.PATH = root;
+    expect(await (await get("folder")).json()).toEqual({ root, repository: false });
+    expect(await (await get("files")).json()).toMatchObject({ files: ["note.txt"], directories: [] });
+    expect(await (await get("file", "note.txt")).json()).toMatchObject({ content: "local text" });
+    expect((await get("file", "archive.git/config")).ok).toBe(false);
+  } finally { process.env.PATH = original; }
 });

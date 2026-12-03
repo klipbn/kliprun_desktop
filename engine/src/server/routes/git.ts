@@ -1,5 +1,5 @@
 import { Hono, type Context } from "hono";
-import { GitError, gitAction, gitCommit, gitDiff, gitHistory, gitPath, gitRoot, gitStatus, parseGitAction } from "../git";
+import { GitError, gitAction, gitCommit, gitDiff, gitHistory, gitPath, gitRoot, gitStatus, initializeFolder, openFolder, parseGitAction } from "../git";
 import { gitFile, gitFileAction, gitFileBase, gitFiles, saveGitFile } from "../gitFiles";
 
 export function registerGitRoutes(parent: Hono) {
@@ -19,15 +19,16 @@ export function registerGitRoutes(parent: Hono) {
     }
     return c.json({ repositories: [...roots].sort() });
   });
+  app.get("/folder", async c => c.json(await openFolder(c.req.query("directory"))));
   app.get("/status", async c => c.json(await gitStatus(await root(c))));
   app.get("/files", async c => {
     const includeIgnored = c.req.query("includeIgnored");
     if (includeIgnored !== undefined && !["true", "false"].includes(includeIgnored)) throw new GitError("Invalid ignored-file visibility.", 400);
-    return c.json(await gitFiles(await root(c), c.req.query("path"), { offset: Number(c.req.query("offset") ?? 0), search: c.req.query("search"), includeIgnored: includeIgnored !== "false" }));
+    return c.json(await gitFiles(await openFolder(c.req.query("directory")), c.req.query("path"), { signal: c.req.raw.signal, offset: Number(c.req.query("offset") ?? 0), search: c.req.query("search"), includeIgnored: includeIgnored !== "false" }));
   });
-  app.get("/file", async c => c.json(await gitFile(await root(c), gitPath(c.req.query("path")))));
+  app.get("/file", async c => c.json(await gitFile(await openFolder(c.req.query("directory")), gitPath(c.req.query("path")))));
   app.get("/file-base", async c => c.json(await gitFileBase(await root(c), gitPath(c.req.query("path")))));
-  app.post("/file-action", async c => {
+  app.on("POST", ["/file-action", "/init"], async c => {
     const origin = c.req.header("Origin"), site = c.req.header("Sec-Fetch-Site");
     if ((origin && origin !== new URL(c.req.url).origin) || site === "cross-site") return c.json({ error: "Cross-origin file operations are not allowed." }, 403);
     if (!c.req.header("Content-Type")?.startsWith("application/json")) return c.json({ error: "Expected JSON." }, 400);
@@ -36,7 +37,8 @@ export function registerGitRoutes(parent: Hono) {
     let body;
     try { body = JSON.parse(raw); } catch { return c.json({ error: "Invalid JSON." }, 400); }
     if (!body || typeof body !== "object") return c.json({ error: "Invalid file request." }, 400);
-    return c.json(await gitFileAction(await gitRoot(body.directory), body));
+    if (c.req.path.endsWith("/init")) return c.json(await initializeFolder(body.directory));
+    return c.json(await gitFileAction(await openFolder(body.directory), body));
   });
   app.post("/file", async c => {
     const origin = c.req.header("Origin"), site = c.req.header("Sec-Fetch-Site");
@@ -48,7 +50,7 @@ export function registerGitRoutes(parent: Hono) {
     let body;
     try { body = JSON.parse(raw); } catch { return c.json({ error: "Invalid JSON." }, 400); }
     if (!body || typeof body !== "object") return c.json({ error: "Invalid file request." }, 400);
-    return c.json(await saveGitFile(await gitRoot(body.directory), gitPath(body.path), body.content, body.revision));
+    return c.json(await saveGitFile(await openFolder(body.directory), gitPath(body.path), body.content, body.revision));
   });
   app.get("/history", async c => c.json(await gitHistory(await root(c), Number(c.req.query("skip") ?? 0), Number(c.req.query("limit") ?? 50))));
   app.get("/commit", async c => c.json(await gitCommit(await root(c), c.req.query("revision") ?? "")));

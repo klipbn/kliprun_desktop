@@ -300,8 +300,8 @@ final class DesktopStore: ObservableObject {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
-        panel.prompt = "Open Repository"
-        panel.message = "Choose a Git working tree."
+        panel.prompt = "Open Folder"
+        panel.message = "Choose a folder to open in Files."
         projectPanel = panel
         let completion: (NSApplication.ModalResponse) -> Void = { [weak self] response in
             Task { @MainActor in

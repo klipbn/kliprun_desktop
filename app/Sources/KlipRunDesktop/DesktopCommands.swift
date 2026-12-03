@@ -20,7 +20,7 @@ struct DesktopCommands: Commands {
             Button("New Terminal…") { store.chooseNewTerminal() }.keyboardShortcut("t", modifiers: .command).disabled(menu.blocked)
             Divider()
             Button("New Project…") { menu.run(.newProject) }.keyboardShortcut("n", modifiers: [.command, .shift]).disabled(!menu.canRun(.newProject))
-            Button("Open Repository…") { store.openRepository() }.keyboardShortcut("o", modifiers: .command).disabled(menu.blocked)
+            Button("Open Folder…") { store.openRepository() }.keyboardShortcut("o", modifiers: .command).disabled(menu.blocked)
         }
         CommandGroup(replacing: .saveItem) {
             Button("Save File") { menu.run(.saveFile) }.keyboardShortcut("s", modifiers: .command).disabled(!menu.canRun(.saveFile) || menu.focus != .web)
@@ -61,7 +61,7 @@ struct DesktopCommands: Commands {
             Button("Kanban") { store.showPage("/") }.keyboardShortcut("2", modifiers: .control)
             Button("Orchestrator") { store.showPage("/orchestrator") }.keyboardShortcut("3", modifiers: .control)
             Button("Office") { store.showPage("/office") }.keyboardShortcut("4", modifiers: .control)
-            Button("Git") { store.showPage("/git") }.keyboardShortcut("5", modifiers: .control)
+            Button("Files") { store.showPage("/git") }.keyboardShortcut("5", modifiers: .control)
             Button("Usage") { store.showPage("/usage") }.keyboardShortcut("6", modifiers: .control)
             Button("Statistics") { store.showPage("/stats") }.keyboardShortcut("7", modifiers: .control)
             Divider()

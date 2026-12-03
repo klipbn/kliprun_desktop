@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { GIT_WORKSPACE_KEY, loadChangeView, loadRepositoryWorkspace, saveChangeView, saveRepositoryWorkspace } from "../git/workspaceState";
+import { GIT_WORKSPACE_KEY, loadFolderLists, rememberFolder, toggleFolderPin, loadChangeView, loadRepositoryWorkspace, saveChangeView, saveRepositoryWorkspace } from "../git/workspaceState";
 
 test("Git workspace keeps each repository's files, active tab, closed folders and selected diff across reloads", () => {
   const values = new Map<string, string>(), host = { localStorage: { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => { values.set(key, value); } } };
@@ -35,4 +35,19 @@ test("ignored file visibility defaults to shown and persists through a new nativ
   expect(loadRepositoryWorkspace("/atlas", host)).toMatchObject({ showIgnoredFiles: true });
   saveRepositoryWorkspace("/atlas", { showIgnoredFiles: false }, host);
   expect(loadRepositoryWorkspace("/atlas", { kliprunGitWorkspace: posted.at(-1) })).toMatchObject({ showIgnoredFiles: false });
+});
+
+test("Recent keeps the last 15 unique opened folders while older pins survive a relaunch", () => {
+  const host = { kliprunGitWorkspace: undefined as unknown };
+  rememberFolder("/one", host); toggleFolderPin("/one", host);
+  for (let i = 0; i < 17; i++) rememberFolder(`/work/${i}`, host);
+  rememberFolder("/work/4", host);
+  const restored = { kliprunGitWorkspace: JSON.parse(JSON.stringify(host.kliprunGitWorkspace)) };
+  const lists = loadFolderLists(restored);
+  expect(lists.recent).toHaveLength(15);
+  expect(lists.recent.slice(0, 2)).toEqual(["/work/4", "/work/16"]);
+  expect(lists.recent).not.toContain("/one");
+  expect(new Set(lists.recent).size).toBe(15);
+  expect(lists.pinned).toEqual(["/one"]);
+  expect(toggleFolderPin("/one", restored)).toMatchObject({ pinned: [], recent: lists.recent });
 });

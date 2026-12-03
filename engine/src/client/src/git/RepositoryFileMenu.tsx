@@ -4,7 +4,7 @@ import { hasDesktopBridge, notifyNativeFileAction } from "../nativeBridge";
 
 export function RepositoryFileMenu({ root, path, folder, expanded, x, y, disabled, onOpen, onToggle, onRename, onIgnore, onError, onClose }: {
   root: string; path: string; folder: boolean; expanded: boolean; x: number; y: number; disabled: boolean;
-  onOpen: () => void; onToggle: () => void; onRename: () => void; onIgnore: () => void; onError: (error: string) => void; onClose: (restoreFocus?: boolean) => void;
+  onOpen: () => void; onToggle: () => void; onRename: () => void; onIgnore?: () => void; onError: (error: string) => void; onClose: (restoreFocus?: boolean) => void;
 }) {
   const popup = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState({ left: x, top: y });
@@ -46,7 +46,7 @@ export function RepositoryFileMenu({ root, path, folder, expanded, x, y, disable
     <button type="button" role="menuitem" onClick={() => run(() => void copy(`${root}/${path}`))}>Copy Path</button>
     <button type="button" role="menuitem" onClick={() => run(() => void copy(path))}>Copy Relative Path</button>
     <button type="button" role="menuitem" disabled={!hasDesktopBridge()} onClick={() => run(() => native("reveal"))}>Reveal in Finder</button>
-    <div role="separator" />
-    <button type="button" role="menuitem" disabled={disabled} onClick={() => run(onIgnore)}>Add to .gitignore</button>
+    {onIgnore && <><div role="separator" />
+    <button type="button" role="menuitem" disabled={disabled} onClick={() => run(onIgnore)}>Add to .gitignore</button></>}
   </div>, document.body);
 }

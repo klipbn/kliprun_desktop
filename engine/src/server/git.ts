@@ -1,7 +1,7 @@
 import { lstat, open, realpath } from "node:fs/promises";
 import { constants } from "node:fs";
-import { isAbsolute, relative, resolve, sep } from "node:path";
-import type { GitAction, GitCommitDetail, GitCounts, GitDiff, GitExpectation, GitHistory, GitStatus, GitFile } from "@shared/git";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
+import type { FilesFolder, GitAction, GitCommitDetail, GitCounts, GitDiff, GitExpectation, GitHistory, GitStatus, GitFile } from "@shared/git";
 
 import { GitError, runGit as run } from "./gitProcess";
 export { GitError } from "./gitProcess";
@@ -14,7 +14,38 @@ export async function gitRoot(directory: unknown): Promise<string> {
   if (typeof directory !== "string" || !isAbsolute(directory) || directory.length > 4096 || directory.includes("\0")) throw new GitError("Choose a valid repository directory.", 400);
   const result = await run(directory, ["rev-parse", "--show-toplevel"], { allowFailure: true });
   if (result.code) throw new GitError("This directory is not a Git working tree.", 404);
-  return realpath(result.out.trim());
+  return realpath(result.out.replace(/\n$/, ""));
+}
+
+async function hasEntry(path: string): Promise<boolean> {
+  try { await lstat(path); return true; }
+  catch (error) { if ((error as NodeJS.ErrnoException).code === "ENOENT") return false; throw error; }
+}
+
+export async function gitMarker(directory: string): Promise<"worktree" | "metadata" | null> {
+  if (await hasEntry(join(directory, ".git"))) return "worktree";
+  if (await hasEntry(join(directory, "HEAD")) && await hasEntry(join(directory, "objects")) && await hasEntry(join(directory, "refs"))) return "metadata";
+  return null;
+}
+
+// Plain folders work without the Git CLI. Ask Git for the canonical working tree when one is present.
+export async function openFolder(directory: unknown): Promise<FilesFolder> {
+  if (typeof directory !== "string" || !isAbsolute(directory) || directory.length > 4096 || directory.includes("\0")) throw new GitError("Choose an absolute folder path.", 400);
+  const root = await realpath(directory).catch(() => { throw new GitError("Folder unavailable. Check its path and permissions.", 404); });
+  if (!(await lstat(root)).isDirectory() || root.split(sep).some(part => part.toLowerCase() === ".git")) throw new GitError("Choose a folder outside Git metadata.", 400);
+  for (let parent = root; ; parent = dirname(parent)) {
+    const marker = await gitMarker(parent);
+    if (marker === "metadata") throw new GitError("Choose a working folder outside Git metadata.", 400);
+    if (marker === "worktree") return { root: await gitRoot(root), repository: true };
+    if (parent === dirname(parent)) return { root, repository: false };
+  }
+}
+
+export async function initializeFolder(directory: unknown): Promise<FilesFolder> {
+  const folder = await openFolder(directory);
+  if (folder.repository) return folder;
+  await run(folder.root, ["init", "--quiet"]);
+  return openFolder(folder.root);
 }
 
 export function gitPath(value: unknown): string {

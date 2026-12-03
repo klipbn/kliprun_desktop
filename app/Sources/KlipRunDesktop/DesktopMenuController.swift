@@ -82,12 +82,12 @@ import WebKit
         case .window: closeWindow()
         }
     }
-    /// Keep cached file drafts available until the user saves or discards them in Git.
+    /// Keep cached file drafts available until the user saves or discards them in Files.
     func allowWindowClose() -> Bool {
         guard webState.hasUnsavedFiles else { return true }
         let alert = NSAlert()
         alert.messageText = "Unsaved file edits"
-        alert.informativeText = "Save or discard your edited files in Git before closing KlipRun."
+        alert.informativeText = "Save or discard your edited files in Files before closing KlipRun."
         alert.addButton(withTitle: "Keep Editing")
         alert.runModal()
         store.showingSettings = false

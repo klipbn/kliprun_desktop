@@ -4,8 +4,8 @@ import "./recent-session-filter.css";
 
 interface Option { value: string; label: string; path?: string }
 
-export function RecentSessionFilter({ label, name, value, options, onChange, searchable = false, disabled = false, placement = "sidebar", searchSubject = "projects" }: {
-  label?: string; name: string; value: string; options: Option[]; onChange: (value: string) => void; searchable?: boolean;
+export function RecentSessionFilter({ label, triggerLabel, name, value, options, onChange, searchable = false, disabled = false, placement = "sidebar", searchSubject = "projects" }: {
+  label?: string; triggerLabel?: string; name: string; value: string; options: Option[]; onChange: (value: string) => void; searchable?: boolean;
   disabled?: boolean; placement?: "sidebar" | "viewport"; searchSubject?: string;
 }) {
   const [open, setOpen] = useState(false), [query, setQuery] = useState(""), [active, setActive] = useState(0);
@@ -14,7 +14,7 @@ export function RecentSessionFilter({ label, name, value, options, onChange, sea
   const list = useRef<HTMLDivElement>(null), id = useId();
   const selected = options.find(option => option.value === value) ?? options[0];
   const words = query.trim().toLocaleLowerCase().split(/\s+/);
-  const matches = options.filter(option => !option.value || words.every(word => `${option.label} ${option.path ?? ""}`.toLocaleLowerCase().includes(word)));
+  const matches = !open || !query.trim() ? options : options.filter(option => !option.value || words.every(word => `${option.label} ${option.path ?? ""}`.toLocaleLowerCase().includes(word)));
   const highlighted = Math.min(active, matches.length - 1);
   function close(restoreFocus = false) { setOpen(false); if (restoreFocus) trigger.current?.focus(); }
   function show() { setQuery(""); setActive(Math.max(0, options.findIndex(option => option.value === value))); setOpen(true); }
@@ -70,7 +70,7 @@ export function RecentSessionFilter({ label, name, value, options, onChange, sea
       aria-haspopup="listbox" aria-expanded={open} aria-controls={open ? id : undefined}
       onClick={() => open ? close(true) : show()}
       onKeyDown={event => { if (event.key === "ArrowDown" || event.key === "ArrowUp") { event.preventDefault(); show(); } }}>
-      <span>{selected?.label ?? "Choose…"}</span><ChevronDown size={12} />
+      <span>{triggerLabel ?? selected?.label ?? "Choose…"}</span><ChevronDown size={12} />
     </button>
     {open && <div ref={popup} className="recent-filter-popup" style={position} onKeyDown={event => {
       if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); close(true); }

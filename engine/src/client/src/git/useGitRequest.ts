@@ -20,7 +20,10 @@ export function useGitRequest<T>(url: string | null, refresh: number, interval =
   request: (url: string, init?: RequestInit) => Promise<T> = gitRequest<T>) {
   const [state, setState] = useState<{ url: string | null; data: T | null; error: string | null; pending: boolean }>({ url: null, data: null, error: null, pending: false });
   useEffect(() => {
-    if (!url) return;
+    if (!url) {
+      setState(previous => previous.url === null ? previous : { url: null, data: null, error: null, pending: false });
+      return;
+    }
     let live = true, controller: AbortController | null = null;
     async function load() {
       controller?.abort(); const current = new AbortController(); controller = current;

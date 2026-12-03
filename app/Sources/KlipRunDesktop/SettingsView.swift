@@ -179,7 +179,7 @@ struct SettingsView: View {
                 }
             }
             SettingsCard(title: "Default views", subtitle: "The startup screen opens next launch. The details tab applies immediately.") {
-                choices("Startup screen", key: \.startupPage, values: [("Sessions", "/sessions"), ("Kanban", "/"), ("Office", "/office"), ("Git", "/git"), ("Usage", "/usage"), ("Statistics", "/stats")])
+                choices("Startup screen", key: \.startupPage, values: [("Sessions", "/sessions"), ("Kanban", "/"), ("Office", "/office"), ("Files", "/git"), ("Usage", "/usage"), ("Statistics", "/stats")])
                 choices("Default details tab", key: \.detailTab, values: [("User", "user"), ("Agents T", "agent-text"), ("Agent", "agent"), ("Models", "models"), ("Kanban", "kanban")])
             }
             SettingsCard(title: "Motion", subtitle: "KlipRun also respects the macOS Reduce Motion setting.") {

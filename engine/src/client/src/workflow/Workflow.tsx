@@ -3,6 +3,7 @@ import { ExternalLink, FolderOpen, GitBranch, Pause, Play, Plus, Save, Square, T
 import { currentResult, newAgentNode, publicationCommitMessage, validateWorkflow, workflowOrder, workflowTemplate } from '@shared/workflow';
 import type { WorkflowAgent, WorkflowDefinition, WorkflowNode } from '@shared/workflow';
 import type { GitStatus } from '@shared/git';
+import { saveRepositoryWorkspace } from '../git/workspaceState';
 import { hasDesktopBridge, notifyNativeSelection, notifyWorkflowAction, saveGitRepository } from '../nativeBridge';
 import { WorkflowCanvas, statusLabel } from './WorkflowCanvas';
 import { WorkflowInspector } from './WorkflowInspector';
@@ -94,7 +95,7 @@ export default function Workflow({ directories, onGit }: { directories: string[]
     if(preset)Object.assign(node,taskPreset(preset));
     state.edit(f => { f.nodes.push(node); }); state.chooseNode(id); setEdgeId('');
   };
-  const openGit = () => { const directory = run?.workspace.root ?? flow?.directory; if (directory) saveGitRepository(directory); onGit(); };
+  const openGit = () => { const directory = run?.workspace.root ?? flow?.directory; if (directory) { saveGitRepository(directory); saveRepositoryWorkspace(directory, { tab: "changes" }); } onGit(); };
   const returnNodes = flow?.nodes.filter(n => n.kind === 'agent' && (!run || workflowOrder(flow).indexOf(n.id) < workflowOrder(flow).indexOf(run.currentNodeId!))) ?? [];
   const publicationLinks = [...new Set(run?.snapshot.nodes.flatMap(n => { const a = currentResult(run, n.id); return a?.status === 'done' && a.result?.publication?.url ? [a.result.publication.url] : []; }) ?? [])];
   return <section className="workflow-view" data-testid="workflow-view">
