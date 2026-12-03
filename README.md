@@ -6,8 +6,10 @@ A macOS app for running and watching AI coding agents — **OpenCode**, **Codex*
 - **Embedded terminals** — start agents in tabs; click a card to jump to its terminal.
 - **Office** — the same sessions as characters in a pixel-art office.
 - **Orchestrator** — plan, implement and review tasks in interactive agent sessions.
-- **Git** — browse and edit repository files, review diffs, commit.
+- **Files** — open a folder with **⌘O** and browse or edit its files. KlipRun remembers the folder across sessions and restarts. **Recent** lists the last 15 folders you opened. Pin the current folder for one-click access. When the pins outgrow the toolbar, open them from **Pinned**.
 - **Sessions, Usage, Statistics** — searchable history, provider limits, and token usage. Click the chevron before the version in the bottom status bar to show a separate provider strip aligned to the right, with paired rings for remaining limits and time until reset; hide it to restore compact limits. The expanded state is remembered locally.
+
+In **Files** (Control+5), a Git working tree also has **Changes** and **History**. Opening a subfolder of a working tree opens its repository root. For a plain folder, **Initialize Git repository** runs `git init` in place.
 
 The Usage page puts current plan limits first, followed by a compact token total, Daily / Weekly / Cumulative charts and a 12-month activity calendar. Both visualizations share their agent filter; periods, calendar cells and model/project rankings narrow recorded history without changing provider limits. Sources, Top models and Top projects each have their own card. Token composition and data notes open on demand.
 
@@ -53,7 +55,7 @@ The app needs to be running to open terminal tabs. For unattended stages, config
 
 ![Orchestrator](docs/screenshots/orchestrator.png)
 
-![Git](docs/screenshots/git-files.png)
+![Files](docs/screenshots/git-files.png)
 
 ![Statistics](docs/screenshots/statistics.png)
 
@@ -63,7 +65,7 @@ The app needs to be running to open terminal tabs. For unattended stages, config
 
 Requires an **Apple Silicon Mac with macOS 13 or later**.
 
-1. Download `KlipRun-0.0.46-macos-arm64.zip` from the [latest release](https://github.com/klipbn/kliprun_desktop/releases/latest).
+1. Download `KlipRun-0.0.47-macos-arm64.zip` from the [latest release](https://github.com/klipbn/kliprun_desktop/releases/latest).
 2. Unzip it and move `KlipRun.app` to **Applications**.
 3. Open the app. If macOS blocks it, go to **System Settings → Privacy & Security → Open Anyway** (the build is signed locally, not notarized).
 
