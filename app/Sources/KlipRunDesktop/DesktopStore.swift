@@ -6,7 +6,8 @@ import WebKit
 
 @MainActor
 final class DesktopStore: ObservableObject {
-    @Published private(set) var board: DesktopBoard?
+    /// Only the store reads the board; publishing it would re-render every observing view and menu on each poll.
+    private(set) var board: DesktopBoard?
     @Published var selectedID: String?
     @Published private(set) var terminalDock = TerminalDockState() {
         didSet { publishTerminalSelection() }
@@ -122,7 +123,7 @@ final class DesktopStore: ObservableObject {
     }
 
     private func refresh() async {
-        guard let baseURL = runtime.baseURL else { error = runtime.error; return }
+        guard let baseURL = runtime.baseURL else { if error != runtime.error { error = runtime.error }; return }
         let api = DesktopAPI(baseURL: baseURL, token: runtime.token)
         await refreshOrchestrator(api)
         // Workflow notifications must not depend on the visible web view or session-store health.
@@ -141,9 +142,9 @@ final class DesktopStore: ObservableObject {
         do {
             let (snapshot, notificationSnapshot) = try await api.board()
             board = snapshot
-            error = nil
+            if error != nil { error = nil }
             var linkPayload: TerminalLinks = try await api.get("api/terminal-links")
-            let parents = terminals.contains(where: \.isRunning) ? processParents() : [:]
+            let parents = terminals.contains(where: \.isRunning) ? await Self.processParents() : [:]
             var reported = false
             for terminal in terminals where terminal.isRunning && terminal.hasCodexSessionTitle {
                 let processes = (linkPayload.codex_terminals ?? []).filter {
@@ -183,7 +184,8 @@ final class DesktopStore: ObservableObject {
                 }
             } else { _ = tracker.observe(notificationSnapshot.cards) }
         } catch {
-            self.error = error.localizedDescription
+            let message = error.localizedDescription
+            if self.error != message { self.error = message }
             tracker = NotificationTracker()
         }
     }
@@ -580,12 +582,19 @@ final class DesktopStore: ObservableObject {
     }
 
     private func terminalPID(for sessionID: String) -> Int32? {
+        let parents = Self.parents(of: board?.cards ?? [])
         var id: String? = sessionID
         while let current = id {
             if let pid = links[current] { return pid }
-            id = board?.card(current)?.parentID
+            id = parents[current] ?? nil
         }
         return nil
+    }
+
+    /// Parent of each board card, built once instead of flattening the board for every ancestor.
+    /// The first card with an ID wins, as in `DesktopBoard.card(_:)`.
+    private static func parents(of cards: [BoardCard]) -> [String: String?] {
+        Dictionary(cards.map { ($0.id, $0.parentID) }, uniquingKeysWith: { first, _ in first })
     }
 
     private func ownedTerminals() -> [String: Int] {
@@ -599,29 +608,34 @@ final class DesktopStore: ObservableObject {
             let oldID = String(id.dropFirst("opencode2:".count))
             if result[oldID] == nil { result[oldID] = terminalID }
         }
-        for card in board?.cards ?? [] {
+        let cards = board?.cards ?? []
+        let parents = Self.parents(of: cards)
+        for card in cards {
             var ancestor = card.parentID
             while let id = ancestor {
                 if let terminalID = direct[id] { result[card.id] = terminalID; break }
-                ancestor = board?.card(id)?.parentID
+                ancestor = parents[id] ?? nil
             }
         }
         return result
     }
 
-    private func processParents() -> [Int32: Int32] {
-        let command = Process()
-        command.executableURL = URL(fileURLWithPath: "/bin/ps")
-        command.arguments = ["-axo", "pid=,ppid="]
-        let pipe = Pipe()
-        command.standardOutput = pipe
-        command.standardError = FileHandle.nullDevice
-        do {
-            try command.run()
-            let output = pipe.fileHandleForReading.readDataToEndOfFile()
-            command.waitUntilExit()
-            return ProcessTree.parents(from: String(decoding: output, as: UTF8.self))
-        } catch { return [:] }
+    /// Runs `ps` off the main thread: waiting for it on the main actor stalls terminal drawing on every poll.
+    private nonisolated static func processParents() async -> [Int32: Int32] {
+        await Task.detached(priority: .utility) {
+            let command = Process()
+            command.executableURL = URL(fileURLWithPath: "/bin/ps")
+            command.arguments = ["-axo", "pid=,ppid="]
+            let pipe = Pipe()
+            command.standardOutput = pipe
+            command.standardError = FileHandle.nullDevice
+            do {
+                try command.run()
+                let output = pipe.fileHandleForReading.readDataToEndOfFile()
+                command.waitUntilExit()
+                return ProcessTree.parents(from: String(decoding: output, as: UTF8.self))
+            } catch { return [:] }
+        }.value
     }
 
     private func attachedTerminalChildCount() -> Int {

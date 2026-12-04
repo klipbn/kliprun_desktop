@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ListTree, ArrowDownToLine, BarChart3, Building2, Columns3, Folder, Gauge, FolderOpen, PanelRightOpen, PanelTopClose, PanelTopOpen, Settings2, SquareTerminal } from "lucide-react";
 import type { CardPayload, ColumnKey } from "@shared/types";
 import { sessionCards } from "@shared/readTracker";
@@ -27,13 +27,16 @@ import { EMPTY_KANBAN_FILTERS, FILTER_FIELDS, filterKanban, kanbanFacets } from 
 import { installWebMenuBridge } from "./webMenu";
 import "./styles/toolbar.css";
 
-const Sessions = lazy(() => import("./sessions/Sessions"));
-const Statistics = lazy(() => import("./statistics/Statistics"));
+// Pages without a live clock skip the app's one-second re-render; Office and Usage receive `now` and stay plain.
+const Sessions = lazy(() => import("./sessions/Sessions").then(page => ({ default: memo(page.default) })));
+const Statistics = lazy(() => import("./statistics/Statistics").then(page => ({ default: memo(page.default) })));
 const Office = lazy(() => import("./office/Office"));
 const Usage = lazy(() => import("./quota/Usage"));
-const Git = lazy(() => import("./git/Git"));
-const Orchestrator = lazy(() => import("./orchestrator/Orchestrator"));
-const Workflow = lazy(() => import("./workflow/Workflow"));
+const Git = lazy(() => import("./git/Git").then(page => ({ default: memo(page.default) })));
+const Orchestrator = lazy(() => import("./orchestrator/Orchestrator").then(page => ({ default: memo(page.default) })));
+const Workflow = lazy(() => import("./workflow/Workflow").then(page => ({ default: memo(page.default) })));
+const MemoBoardColumn = memo(BoardColumn);
+const resumeInTerminal = (id: string) => notifyNativeResume(id);
 const HEADER_BUTTON = "toolbar-button flex h-8 w-8 shrink-0 items-center justify-center rounded-md border transition-colors hover:border-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60";
 const FILTER_LABELS = { project: "All projects", agent: "All agents", model: "All models" };
 const FILTER_CONTROL = "min-w-0 rounded border border-border bg-surface px-2 py-1.5 text-xs text-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent";
@@ -98,6 +101,10 @@ export default function App() {
   const [page, setPage] = useState(currentPage);
   const [sessionMenuRequest, setSessionMenuRequest] = useState<"new-project" | "find" | null>(null);
   const showStatistics = page === "stats";
+  // The Kanban stays mounted while another page is open; freeze its clock there so hidden cards do not re-render every second.
+  const boardClock = page === "board" ? now : page;
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const boardNow = useMemo(() => now, [boardClock]);
   const statisticsSearch = useRef(showStatistics ? window.location.search : "");
   const gitDirectories = useMemo(() => [...new Set([
     ...(board ? sessionCards(Object.values(board.columns).flatMap(column => column.cards)).map(card => card.directory) : []),
@@ -246,15 +253,20 @@ export default function App() {
     setBoardDetailsHidden(false);
     notifyNativeSelection(null);
   }, []);
+  const hideDetails = useCallback(() => setBoardDetailsHidden(true), []);
+  const finishMenuRequest = useCallback(() => setSessionMenuRequest(null), []);
+  const retryCatalog = useCallback(() => setCatalogRefresh(value => value + 1), []);
+  const openOrchestratorSession = useCallback((id: string) => { openSessions(); select(id); }, [openSessions, select]);
 
-  const changeVisibility = (id: string, hide: boolean) => {
+  const changeVisibility = useCallback((id: string, hide: boolean) => {
     const hiddenSessions = hide ? [...new Set([...(workspace.hiddenSessions ?? []), id])] : (workspace.hiddenSessions ?? []).filter(hidden => hidden !== id);
     const next = { ...workspace, hiddenSessions };
     try {
       saveWorkspace(next); setWorkspace(next); setVisibilityError(null);
       if (hide && selectedId && board && findCard(board, selectedId) && !findCard(visibleBoard(board, hiddenSessions), selectedId)) closeDetails();
     } catch (err) { setVisibilityError(err instanceof Error ? err.message : "Unable to save hidden cards."); }
-  };
+  }, [workspace, selectedId, board, closeDetails]);
+  const hideCard = useCallback((id: string) => changeVisibility(id, true), [changeVisibility]);
   const hiddenCards = (workspace.hiddenSessions ?? []).map(id => {
     const card = catalogCards.get(id);
     const session = catalogSessions.find(session => session.id === id);
@@ -352,16 +364,16 @@ export default function App() {
 
       {page === "sessions" && <main className="flex-1 min-h-0 flex">
         <Suspense fallback={<div className="p-4 text-text-secondary">Loading sessions…</div>}>
-          <Sessions workspace={workspace} onWorkspaceChange={setWorkspace} menuRequest={sessionMenuRequest} onMenuRequestHandled={() => setSessionMenuRequest(null)} sessions={catalogSessions} cards={catalogCards} pending={recent.pending} error={recent.error} selectedId={selectedId}
-            onRetry={() => setCatalogRefresh(value => value + 1)}
+          <Sessions workspace={workspace} onWorkspaceChange={setWorkspace} menuRequest={sessionMenuRequest} onMenuRequestHandled={finishMenuRequest} sessions={catalogSessions} cards={catalogCards} pending={recent.pending} error={recent.error} selectedId={selectedId}
+            onRetry={retryCatalog}
             onSelect={select}
-            onResume={desktop ? id => notifyNativeResume(id) : undefined} />
+            onResume={desktop ? resumeInTerminal : undefined} />
         </Suspense>
         {selectedId && <DetailsPanel sessionId={selectedId} onClose={closeDetails} />}
       </main>}
 
       {page === "orchestrator" && <Suspense fallback={<div className="p-4">Loading tasks…</div>}>
-        <Orchestrator directories={gitDirectories} cards={catalogCards} openSession={id => { openSessions(); select(id); }} />
+        <Orchestrator directories={gitDirectories} cards={catalogCards} openSession={openOrchestratorSession} />
       </Suspense>}
 
       {page === "workflow" && <Suspense fallback={<div className="p-4 text-text-secondary">Loading workflows…</div>}>
@@ -419,7 +431,7 @@ export default function App() {
               </div>
               <div className={`flex-1 min-h-0 min-w-0 grid gap-3 p-3 ${selectedId && !boardDetailsHidden ? "grid-cols-1 xl:grid-cols-3" : "grid-cols-1 md:grid-cols-3"}`}>
                 {(["attention", "running", "idle"] as ColumnKey[]).map((key) => (
-                  <BoardColumn
+                  <MemoBoardColumn
                     key={key}
                     columnKey={key}
                     order={cardOrder[key]}
@@ -427,13 +439,13 @@ export default function App() {
                     column={kanban?.columns[key] ?? { title: key, count: 0, cards: [] }}
                     selectedId={selectedId}
                     activeTerminalId={activeTerminalId}
-                    now={now}
+                    now={boardNow}
                     isRead={isRead}
                     priorities={priorities}
                     onPriorityChange={changePriority}
                     onSelect={select}
                     projectNames={projectNames}
-                    onHide={id => changeVisibility(id, true)}
+                    onHide={hideCard}
                   />
                 ))}
               </div>
@@ -444,7 +456,7 @@ export default function App() {
                 <PanelRightOpen className="w-4 h-4" />
               </button>
             ) : (
-              <DetailsPanel sessionId={selectedId} onClose={closeDetails} onHide={() => setBoardDetailsHidden(true)} />
+              <DetailsPanel sessionId={selectedId} onClose={closeDetails} onHide={hideDetails} />
             ))}
           </>
         )}

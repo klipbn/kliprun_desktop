@@ -1,9 +1,21 @@
-import { useEffect, useState } from 'react';
-import Markdown from 'react-markdown';
+import { memo, useEffect, useState } from 'react';
+import Markdown, { type Components } from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { DiffView } from '../git/DiffView';
 import { RepositoryFileEditor } from '../git/RepositoryFileEditor';
 import { request, type BoardTask } from './board';
+
+const MARKDOWN_PLUGINS = [remarkGfm];
+const MARKDOWN_COMPONENTS: Components = { img: () => null };
+
+/** The task board refreshes every few seconds; parse a stage file only when its text changes. */
+const TaskMarkdown = memo(function TaskMarkdown({ text }: { text: string }) {
+  return (
+    <Markdown remarkPlugins={MARKDOWN_PLUGINS} skipHtml components={MARKDOWN_COMPONENTS}>
+      {text.replace(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/, '')}
+    </Markdown>
+  );
+});
 
 export function TaskFiles({ task, reload }: { task: BoardTask; reload: () => Promise<void> }) {
   const [files, setFiles] = useState<string[]>([]),
@@ -98,9 +110,7 @@ export function TaskFiles({ task, reload }: { task: BoardTask; reload: () => Pro
             <DiffView diff={{ patch: text, binary: false, truncated: false }} />
           ) : (
             <div className="repository-markdown-preview">
-              <Markdown remarkPlugins={[remarkGfm]} skipHtml components={{ img: () => null }}>
-                {text.replace(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/, '')}
-              </Markdown>
+              <TaskMarkdown text={text} />
             </div>
           )}
         </>

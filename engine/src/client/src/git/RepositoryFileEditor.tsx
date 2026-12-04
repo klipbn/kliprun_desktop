@@ -1,11 +1,11 @@
-import { Fragment, useEffect, useRef, useState, type CSSProperties } from "react";
+import { Fragment, memo, useEffect, useRef, useState, type CSSProperties } from "react";
 import { ChevronRight, Columns2, Eye, EyeOff, FileDiff, MousePointerClick, Save } from "lucide-react";
 import type { GitFileBase } from "@shared/git";
 import { Annotation, Compartment, EditorSelection, EditorState, Transaction } from "@codemirror/state";
 import { undo, redo, undoDepth, redoDepth } from "@codemirror/commands";
 import { openSearchPanel, findNext, findPrevious, getSearchQuery } from "@codemirror/search";
 import { EditorView, keymap } from "@codemirror/view";
-import Markdown from "react-markdown";
+import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { createRepositoryEditorState, minimalChange, repositoryFileLanguage, repositoryIndentUnit } from "./repositoryCodeEditor";
 import { NotebookPreview } from "./NotebookPreview";
@@ -33,6 +33,16 @@ export interface RepositoryFileEditorProps {
 
 const externalContent = Annotation.define<boolean>();
 const LARGE_SOURCE = 2 * 1024 * 1024;
+const MARKDOWN_PLUGINS = [remarkGfm];
+const MARKDOWN_COMPONENTS: Components = {
+  img: ({ alt }) => <span className="repository-markdown-image">[Image: {alt || "image"}]</span>,
+  a: ({ children }) => <span className="repository-markdown-link">{children}</span>,
+};
+
+/** Cursor moves and status updates re-render the editor; parse the preview only when the text changes. */
+const MarkdownPreview = memo(function MarkdownPreview({ content }: { content: string }) {
+  return <Markdown remarkPlugins={MARKDOWN_PLUGINS} skipHtml components={MARKDOWN_COMPONENTS}>{content}</Markdown>;
+});
 
 export function RepositoryFileEditor(props: RepositoryFileEditorProps) {
   const { path, directory, head, refresh = 0, active = true, content, savedContent, saving, savedAt = 0, error } = props;
@@ -288,10 +298,7 @@ export function RepositoryFileEditor(props: RepositoryFileEditorProps) {
     {preview && html && active && visual && <HTMLVisualEditor ref={visualEditor} content={content} onChange={(value, change) => { changeHint.current = change && view.current ? { ...change, after: value } : null; current.current.onChange(value); }} onSave={() => void save()} onReveal={revealSource} />}
     {preview && notebook && <NotebookPreview content={content} />}
     {preview && markdown && <div className="repository-markdown-preview" aria-label="Markdown preview" tabIndex={0}>
-      <Markdown remarkPlugins={[remarkGfm]} skipHtml components={{
-        img: ({ alt }) => <span className="repository-markdown-image">[Image: {alt || "image"}]</span>,
-        a: ({ children }) => <span className="repository-markdown-link">{children}</span>,
-      }}>{content}</Markdown>
+      <MarkdownPreview content={content} />
     </div>}
     </div>
     <footer className="repository-editor-statusbar">

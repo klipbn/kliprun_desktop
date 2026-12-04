@@ -50,7 +50,8 @@ struct KlipRunWebView: NSViewRepresentable {
     }
 
     func updateNSView(_ webView: WKWebView, context: Context) {
-        webView.pageZoom = CGFloat(store.interfaceZoom.factor)
+        let zoom = CGFloat(store.interfaceZoom.factor)
+        if webView.pageZoom != zoom { webView.pageZoom = zoom }
         guard let baseURL = runtime.baseURL, context.coordinator.loadedBaseURL != baseURL else { return }
         context.coordinator.loadedBaseURL = baseURL
         store.webDidStartLoading()

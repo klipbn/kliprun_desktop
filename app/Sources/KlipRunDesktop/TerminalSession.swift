@@ -81,7 +81,7 @@ final class TerminalSession: NSObject, ObservableObject, Identifiable, LocalProc
     }
 
     func terminate() { if isRunning { view.terminate() } }
-    func rename(_ name: String) { titleState.rename(name); title = titleState.display }
+    func rename(_ name: String) { titleState.rename(name); updateTitle() }
     func applyPreferences(_ preferences: AppPreferences) {
         if appliedTheme != preferences.resolvedTerminalTheme { applyTheme(preferences.resolvedTerminalTheme, notify: true) }
         if view.scrollSensitivity != preferences.wheelSensitivity { view.scrollSensitivity = preferences.wheelSensitivity }
@@ -104,7 +104,11 @@ final class TerminalSession: NSObject, ObservableObject, Identifiable, LocalProc
             return
         }
         titleState.updateAutomatic(title)
-        self.title = titleState.display
+        updateTitle()
+    }
+    /// Agents rewrite the terminal title many times a second; publish only real changes so tab labels stay idle.
+    private func updateTitle() {
+        if title != titleState.display { title = titleState.display }
     }
     func hostCurrentDirectoryUpdate(source: TerminalView, directory: String?) {}
     func processTerminated(source: TerminalView, exitCode: Int32?) {
