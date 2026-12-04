@@ -65,7 +65,7 @@ The app needs to be running to open terminal tabs. For unattended stages, config
 
 Requires an **Apple Silicon Mac with macOS 13 or later**.
 
-1. Download `KlipRun-0.0.47-macos-arm64.zip` from the [latest release](https://github.com/klipbn/kliprun_desktop/releases/latest).
+1. Download `KlipRun-0.0.48-macos-arm64.zip` from the [latest release](https://github.com/klipbn/kliprun_desktop/releases/latest).
 2. Unzip it and move `KlipRun.app` to **Applications**.
 3. Open the app. If macOS blocks it, go to **System Settings → Privacy & Security → Open Anyway** (the build is signed locally, not notarized).
 

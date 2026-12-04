@@ -2,10 +2,13 @@
 async (page) => {
   const base = "http://127.0.0.1:18796";
   let remote = true;
+  // The preview serves one fixture detail for every session; name the helper so reopened details show the new selection.
+  const titles = { ses_demo_checks: "Run integration checks" };
   await page.route(`${base}/api/session/*`, async route => {
     const response = await route.fetch();
     const detail = await response.json();
-    await route.fulfill({ json: { ...detail, branch: "feature/details",
+    const id = decodeURIComponent(new URL(route.request().url()).pathname.split("/").pop());
+    await route.fulfill({ json: { ...detail, session_id: id, title: titles[id] ?? detail.title, branch: "feature/details",
       repository_url: remote ? "https://github.com/demo/aurora/tree/feature%2Fdetails" : null } });
   });
   try {

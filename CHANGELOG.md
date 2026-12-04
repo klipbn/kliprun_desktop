@@ -4,6 +4,17 @@ Notable changes to KlipRun Desktop are recorded here. Versions use [Semantic Ver
 
 ## [Unreleased]
 
+## [0.0.48] - 2026-12-04
+
+### Changed
+
+- Smoother window and terminal while agents run: the two-second board poll no longer redraws the whole window and menu bar, and the process list it reads no longer blocks the main thread.
+- Pages without live timers (Sessions, Orchestrator, Workflow, Files, Statistics) and the hidden Kanban no longer redraw every second. Agent replies, Files previews and Orchestrator stage files parse their Markdown again only when the text changes.
+
+### Fixed
+
+- Building from source works with Command Line Tools 27.2. The build and test scripts skip an SDK whose SwiftUI needs a compiler plugin the toolchain lacks and use the newest installed SDK that works.
+
 ## [0.0.47] - 2026-12-03
 
 ### Changed
