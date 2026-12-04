@@ -9,10 +9,19 @@ export const agentNames: Record<OrchestratorAgent, string> = {
   antigravity: 'Antigravity',
 };
 
+/** Agents whose reasoning effort is set apart from the model. Antigravity encodes it in the model ID. */
+export const EFFORT_AGENTS: readonly OrchestratorAgent[] = ['claude', 'codex', 'opencode'];
+export const DEFAULT_EFFORTS: Partial<Record<OrchestratorAgent, readonly string[]>> = {
+  claude: ['low', 'medium', 'high', 'xhigh', 'max'],
+  codex: ['low', 'medium', 'high', 'xhigh'],
+  opencode: ['low', 'medium', 'high', 'xhigh', 'max'],
+};
 export interface StageConfig {
   enabled: boolean;
   agent: OrchestratorAgent;
   model: string;
+  /** Empty or missing uses the agent default. OpenCode applies it as the model variant. */
+  effort?: string;
   pauseAfter: boolean;
 }
 export type SupervisorStatus = 'on_track' | 'drifting' | 'stuck' | 'off_plan';
@@ -20,6 +29,7 @@ export interface SupervisorConfig {
   enabled: boolean;
   agent: OrchestratorAgent;
   model: string;
+  effort?: string;
   intervalMin: 10 | 20 | 30 | 60;
   onAlert: 'notify' | 'hold';
   alertAfter: number; // 1..5
@@ -69,6 +79,7 @@ export interface StageAttempt {
   round: number;
   agent: OrchestratorAgent;
   model: string;
+  effort?: string;
   status: AttemptStatus;
   startedAt: number;
   finishedAt?: number;
@@ -132,13 +143,13 @@ export type Verdict = NonNullable<StageAttempt['verdict']>;
 export function defaultSettings(): TaskSettings {
   return {
     stages: {
-      plan: { enabled: true, agent: 'claude', model: '', pauseAfter: true },
-      implementation: { enabled: true, agent: 'codex', model: '', pauseAfter: false },
-      review: { enabled: true, agent: 'claude', model: '', pauseAfter: true },
+      plan: { enabled: true, agent: 'claude', model: '', effort: '', pauseAfter: true },
+      implementation: { enabled: true, agent: 'codex', model: '', effort: '', pauseAfter: false },
+      review: { enabled: true, agent: 'claude', model: '', effort: '', pauseAfter: true },
     },
     maxReturns: 3,
     closeTerminals: 'on_done',
-    supervisor: { enabled: false, agent: 'codex', model: '', intervalMin: 20, onAlert: 'notify', alertAfter: 2 },
+    supervisor: { enabled: false, agent: 'codex', model: '', effort: '', intervalMin: 20, onAlert: 'notify', alertAfter: 2 },
   };
 }
 const integer = (v: unknown, min: number, max: number) =>
@@ -150,7 +161,12 @@ const agentConfig = (s: StageConfig | SupervisorConfig) =>
   typeof s.model === 'string' &&
   s.model.length <= 256 &&
   !/[\x00-\x1f]/.test(s.model) &&
-  !s.model.startsWith('-');
+  !s.model.startsWith('-') &&
+  (!s.effort || (EFFORT_AGENTS.includes(s.agent) && /^[a-z][a-z0-9_-]{0,31}$/i.test(s.effort)));
+/** OpenCode selects effort through the provider/model#variant reference. */
+export function openCodeModel(model: string, effort?: string) {
+  return effort && model ? model.replace(/#[^#]*$/, '') + '#' + effort : model;
+}
 export function validateTask(t: TaskInput): string[] {
   const issues: string[] = [];
   if (typeof t?.title !== 'string' || !t.title.trim() || t.title.length > 200)
@@ -163,6 +179,9 @@ export function validateTask(t: TaskInput): string[] {
     if (!s || !agentConfig(s) || typeof s.pauseAfter !== 'boolean' || (k === 'implementation' && !s.enabled))
       issues.push('Invalid ' + k + ' settings.');
   }
+  for (const s of [...STAGES.map((k) => t?.stages?.[k]), t?.supervisor])
+    if (s?.enabled && s.agent === 'opencode' && s.effort && !s.model)
+      issues.push('Choose an OpenCode model to set its effort.');
   if (!integer(t?.maxReturns, 0, 10)) issues.push('Choose 0–10 automatic returns.');
   const s = t?.supervisor;
   if (

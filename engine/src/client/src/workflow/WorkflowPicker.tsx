@@ -43,7 +43,8 @@ export function WorkflowPicker({ label, value, options, onChange, disabled = fal
     const modal = trigger.current?.closest('dialog[open]')?.getBoundingClientRect();
     const margin = 8, gap = 5;
     const left = (modal?.left ?? 0) + margin, right = (modal?.right ?? window.innerWidth) - margin;
-    const width = Math.min(Math.max(anchor.width, 360), right - left);
+    // Match the field so the menu lines up with it; very narrow fields get a readable minimum.
+    const width = Math.min(Math.max(anchor.width, 180), right - left);
     const below = (modal?.bottom ?? window.innerHeight) - anchor.bottom - margin - gap;
     const above = anchor.top - (modal?.top ?? 0) - margin - gap;
     const useAbove = below < 220 && above > below;

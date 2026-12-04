@@ -67,3 +67,23 @@ test('both picker endpoints pick up catalog edits while the engine is running', 
     orchestrator.close();
   }
 });
+
+test('the orchestrator catalog lists Codex effort levels per model and orders Antigravity variants by effort', async () => {
+  await writeFile(join(home, 'models_cache.json'), JSON.stringify({ models: [
+    { slug: 'gpt-6.2-astra', supported_reasoning_levels: [{ effort: 'low' }, { effort: 'xhigh' }, { effort: 'ultra' }] },
+    { slug: 'plain' },
+  ] }));
+  const app = new Hono(), orchestrator = new OrchestratorStore(':memory:');
+  const agy = join(home, 'agy');
+  await writeFile(agy, '#!/bin/sh\nprintf "neon-high\\tN\\nneon-low\\tN\\ncarbon-medium\\tC\\nneon-xhigh\\tN\\ncarbon-low\\tC\\nlab\\tL\\n"\n', { mode: 0o700 });
+  const local = { cliPath: '/usr/bin/true', model: '', arguments: [] };
+  try {
+    registerOrchestrator(app, new OrchestratorRunner(orchestrator, home, () =>
+      parseAgentSettings({ opencode: local, antigravity: { ...local, cliPath: agy } })));
+    const body = (await (await app.request('/api/orchestrator/models')).json()) as { efforts: unknown; antigravity: string[] };
+    expect(body.efforts).toEqual({ codex: { 'gpt-6.2-astra': ['low', 'xhigh', 'ultra'] } });
+    expect(body.antigravity).toEqual(['neon-low', 'neon-high', 'neon-xhigh', 'carbon-low', 'carbon-medium', 'lab']);
+  } finally {
+    orchestrator.close();
+  }
+});

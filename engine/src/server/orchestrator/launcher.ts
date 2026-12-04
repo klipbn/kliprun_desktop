@@ -4,7 +4,13 @@ import { randomBytes } from 'node:crypto';
 import type { WorkflowAgentSettings } from '@shared/workflow';
 import { homedir } from 'node:os';
 import { HOOK_SCRIPT, visibleArguments, type AgentSettingsMap, processStamp, stopTerminalProcess } from '../workflow/agents';
-import { sessionTitle, type StageAttempt, type OrchestratorTask, type OrchestratorAgent } from '@shared/orchestrator';
+import {
+  openCodeModel,
+  sessionTitle,
+  type StageAttempt,
+  type OrchestratorTask,
+  type OrchestratorAgent,
+} from '@shared/orchestrator';
 import { atomicFile } from './taskFolder';
 
 export interface Launch {
@@ -23,6 +29,27 @@ const uuid = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i;
 export function launchFolder(state: string, id: string) {
   if (!uuid.test(id)) throw Error('Invalid launch ID.');
   return join(state, 'orchestrator', 'launches', id);
+}
+/** Replaces an effort from agent settings with the stage effort. */
+export function effortArguments(agent: OrchestratorAgent, effort: string | undefined, args: string[]) {
+  if (!effort || (agent !== 'claude' && agent !== 'codex')) return { args, extra: [] as string[] };
+  const kept: string[] = [];
+  for (let i = 0; i < args.length; i++) {
+    const v = args[i];
+    if (agent === 'claude' && v.startsWith('--effort=')) continue;
+    if (
+      (agent === 'claude' && v === '--effort') ||
+      (agent === 'codex' && (v === '-c' || v === '--config') && args[i + 1]?.startsWith('model_reasoning_effort='))
+    ) {
+      i++;
+      continue;
+    }
+    kept.push(v);
+  }
+  return {
+    args: kept,
+    extra: agent === 'claude' ? ['--effort', effort] : ['-c', 'model_reasoning_effort=' + JSON.stringify(effort)],
+  };
 }
 export function configuredCLI(config: WorkflowAgentSettings | undefined, fallback: string) {
   return config?.cliPath.trim().replace(/^~\//, homedir() + '/') || fallback;
@@ -69,7 +96,7 @@ function storedSessionArguments(a: StageAttempt, directory: string, launchDir: s
   const argv = [cli, ...config.arguments, '--session', raw, '--prompt'];
   if (!a.model || a.resumedFrom) return argv;
   // OpenCode 2 accepts a model on session.create, but its interactive CLI rejects --model.
-  const ref = /^([^/#]+)\/([^#]+)(?:#([^#]+))?$/.exec(a.model);
+  const ref = /^([^/#]+)\/([^#]+)(?:#([^#]+))?$/.exec(openCodeModel(a.model, a.effort));
   if (!ref) throw Error('Use provider/model or provider/model#variant for OpenCode.');
   const body = {
     id: raw,
@@ -95,7 +122,7 @@ export function createLaunch(
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const hook = join(dir, 'done.sh'),
     config = settings[a.agent] ?? { cliPath: '', arguments: [], model: '' },
-    args = config.arguments;
+    { args, extra } = effortArguments(a.agent, a.effort, config.arguments);
   let argv: string[];
   if (a.agent === 'opencode' || a.agent === 'antigravity') argv = storedSessionArguments(a, t.directory, dir, config);
   else {
@@ -126,6 +153,7 @@ export function createLaunch(
     if (args.some((v) => v === permission || v.startsWith(permission + '=') || (a.agent === 'codex' && v === '-s')))
       argv.splice(argv.indexOf(permission), 2);
     argv.splice(1, 0, ...args);
+    argv.push(...extra);
     if (a.agent === 'codex') {
       argv.push('-c', 'tui.terminal_title=["session-id"]');
       if (a.resumedFrom) argv.push('resume', session);

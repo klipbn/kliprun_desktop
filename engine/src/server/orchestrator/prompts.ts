@@ -14,6 +14,7 @@ export function taskBrief(t: OrchestratorTask) {
             ? [
                 t.stages[k].agent,
                 t.stages[k].model || 'default model',
+                ...(t.stages[k].effort ? [t.stages[k].effort + ' effort'] : []),
                 t.stages[k].pauseAfter ? 'pause for review' : 'continue',
               ].join(' · ')
             : 'disabled'),

@@ -11,13 +11,13 @@ fictional model IDs, checks keyboard selection, custom IDs, agent switching, pre
 publication settings and menus at 1440×900, 900×600, 500×500 and 900×320 in dark and light
 themes. Review images stay in `/private/tmp`; the test starts no agents and publishes nothing.
 
-The 29 release screenshots were captured from **KlipRun Desktop 1.0.0** on **2026-12-04**, using Graphite. The original palette is named Midnight. Session IDs, titles, project paths, models, priority markers, Git metadata, quotas, and usage totals come only from [`mock-api.json`](mock-api.json). The preview fixes the clock to the fixture’s `board.generated_at` (2026-10-14), supplies a stub desktop bridge, and disables Office motion. No live engine, user session store, credentials, quota API, or agent process is used.
+The 29 release screenshots were captured from **KlipRun Desktop 1.0.1** on **2026-12-04**, using Graphite. The original palette is named Midnight. Session IDs, titles, project paths, models, priority markers, Git metadata, quotas, and usage totals come only from [`mock-api.json`](mock-api.json). The preview fixes the clock to the fixture’s `board.generated_at` (2026-10-14), supplies a stub desktop bridge, and disables Office motion. No live engine, user session store, credentials, quota API, or agent process is used.
 
 | File | Size | Example shown |
 | --- | --- | --- |
 | [`orchestrator.png`](orchestrator.png) | 1440 × 900 | Task board with fictional stages, a gate and a queued implementation |
 | [`orchestrator-details.png`](orchestrator-details.png) | 1440 × 900 | Plan file at its approval gate |
-| [`orchestrator-new-task.png`](orchestrator-new-task.png) | 1440 × 900 | Task setup with the selected Codex model and its searchable menu |
+| [`orchestrator-new-task.png`](orchestrator-new-task.png) | 1440 × 900 | Task setup with per-stage agent, model and effort, and the searchable Codex model menu |
 | [`kanban.png`](kanban.png) | 1440 × 900 | Kanban columns, assigned projects, hide controls, nested subagent, and synthetic priority markers |
 | [`kanban-details.png`](kanban-details.png) | 1440 × 900 | Selected Implement search API session and the default Agents T details tab |
 | [`sessions.png`](sessions.png) | 1440 × 900 | Flat sessions sorted by last update, No project navigation, agent/date filters, and project assignments |

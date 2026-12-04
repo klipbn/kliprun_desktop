@@ -58,6 +58,16 @@ async function ensureFolder(t: OrchestratorTask) {
   }
   return f;
 }
+async function stageSnapshot(a: StageAttempt, root: string) {
+  try {
+    return await snapshot(root);
+  } catch (e) {
+    // Plan and Review only read the project, so a slow or broken Git must not block them.
+    if (a.stage === 'implementation') throw e;
+    a.readCheckSkipped = true;
+    a.warnings.push('Project file check skipped: ' + (e as Error).message);
+  }
+}
 const active = (t: OrchestratorTask) => t.run && !['completed', 'stopped'].includes(t.run.status);
 const conflict = (a: string, b: string) =>
   a === b || a.startsWith(b.endsWith('/') ? b : b + '/') || b.startsWith(a.endsWith('/') ? a : a + '/');
@@ -181,12 +191,12 @@ export class OrchestratorRunner {
         ...defaultSettings(),
         stages: Object.fromEntries(
           STAGES.map((k) => {
-            const { agent, model, enabled, pauseAfter } = value.stages[k];
-            return [k, { agent, model, enabled, pauseAfter }];
+            const { agent, model, effort = '', enabled, pauseAfter } = value.stages[k];
+            return [k, { agent, model, effort, enabled, pauseAfter }];
           }),
         ) as TaskInput['stages'],
         maxReturns: value.maxReturns,
-        supervisor: { ...value.supervisor },
+        supervisor: { ...value.supervisor, effort: value.supervisor.effort ?? '' },
         closeTerminals: value.closeTerminals,
       };
       const old = value.id ? this.task(value.id) : undefined;
@@ -201,7 +211,9 @@ export class OrchestratorRunner {
             before.enabled !== after.enabled ||
             (k !== 'implementation' &&
               old.run.attempts.some((a) => a.stage === k) &&
-              (before.agent !== after.agent || before.model !== after.model))
+              (before.agent !== after.agent ||
+                before.model !== after.model ||
+                (before.effort ?? '') !== after.effort))
           )
             throw Error('This stage has already started or its availability is locked.');
         }
@@ -287,6 +299,7 @@ export class OrchestratorRunner {
       round: r.round,
       agent: t.stages[stage].agent,
       model: t.stages[stage].model,
+      effort: t.stages[stage].effort ?? '',
       status: 'launching',
       startedAt: Date.now(),
       foreground,
@@ -306,7 +319,7 @@ export class OrchestratorRunner {
       await ensureFolder(t);
       if (stage === 'plan' && (this.owner(r.folder.key, t.id) || this.workflowOwner(r.folder.key)))
         a.readCheckSkipped = true;
-      if (r.folder.root && !a.readCheckSkipped) a.before = await snapshot(r.folder.root);
+      if (r.folder.root && !a.readCheckSkipped) a.before = await stageSnapshot(a, r.folder.root);
       if (stage === 'implementation') {
         const oldReview = r.attempts.findLast((x) => x.stage === 'review' && x.round < r.round);
         if (oldReview) await this.closeLaunch(oldReview);
@@ -333,7 +346,8 @@ export class OrchestratorRunner {
         mode !== 'restart' &&
         (stage !== 'review' || mode === 'resume') &&
         previous.agent === a.agent &&
-        previous.model === a.model;
+        previous.model === a.model &&
+        (previous.effort ?? '') === a.effort;
       if (
         reusable &&
         mode !== 'resume' &&
@@ -423,8 +437,8 @@ export class OrchestratorRunner {
     a.finishedAt = Date.now();
     a.completedBy = by;
     delete a.staleFile;
-    if (r.folder.root && a.before) {
-      a.after = await snapshot(r.folder.root);
+    if (r.folder.root && a.before) a.after = await stageSnapshot(a, r.folder.root);
+    if (r.folder.root && a.before && a.after) {
       if (a.stage !== 'plan' && a.after.branch !== r.folder.baseline?.branch) {
         waitFor(r, 'branch_changed', 'Working branch changed.');
         return;

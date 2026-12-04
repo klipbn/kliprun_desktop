@@ -472,6 +472,19 @@
 .orch-agent-select > :first-child { left: 9px; height: 14px; width: 14px; }
 .orch-agent-select > svg:last-child { right: 7px; color: var(--theme-muted); }
 .orch .orch-task-form .orch-agent-select select { appearance: none; padding-left: 29px; padding-right: 23px; }
+.orch-effort-select { display: grid; align-items: center; position: relative; }
+.orch-effort-select > svg { position: absolute; right: 7px; pointer-events: none; color: var(--theme-muted); }
+.orch .orch-task-form .orch-effort-select select { appearance: none; padding-right: 23px; }
+.orch-effort-select select:disabled { opacity: .55; }
+.orch-hint { color: var(--theme-muted); font-size: 11px; font-weight: 400; overflow-wrap: anywhere; }
+.orch-stage-box { container: stage-box / inline-size; }
+.orch-agent-fields.has-effort { grid-template-columns: minmax(136px,.85fr) minmax(0,1.25fr) minmax(100px,.55fr); }
+@container stage-box (max-width: 440px) {
+  .orch-agent-fields.has-effort { grid-template-columns: minmax(126px,.78fr) minmax(0,1.22fr); }
+}
+@container stage-box (max-width: 390px) {
+  .orch-agent-fields.has-effort { grid-template-columns: minmax(0,1fr); }
+}
 .orch-task-form input[type=checkbox] { accent-color: var(--theme-accent); flex: none; }
 .orch-pause, .orch-check, .orch-count { display: flex; align-items: center; gap: 7px; font-size: 12px; }
 .orch-pause { color: var(--theme-muted); cursor: pointer; }

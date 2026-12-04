@@ -3,7 +3,17 @@ import { bodyLimit } from 'hono/body-limit';
 import type { OrchestratorRunner } from './runner';
 import { configuredCLI } from './launcher';
 import { command } from '../workflow/process';
-import { availableCodexModels, availableModels } from '../workflow/agents';
+import { availableCodexModels, availableModels, codexReasoningLevels } from '../workflow/agents';
+
+const efforts = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max'];
+/** Keeps model families in catalog order and lists each family's effort variants from low to high. */
+export function effortOrder(ids: string[]) {
+  const suffix = new RegExp('-(' + efforts.join('|') + ')$', 'i'),
+    family = (id: string) => id.replace(suffix, ''),
+    families = [...new Set(ids.map(family))],
+    rank = (id: string) => efforts.indexOf(suffix.exec(id)?.[1].toLowerCase() ?? '');
+  return [...ids].sort((a, b) => families.indexOf(family(a)) - families.indexOf(family(b)) || rank(a) - rank(b));
+}
 
 export function registerOrchestrator(parent: Hono, runner: OrchestratorRunner) {
   const app = new Hono();
@@ -33,26 +43,30 @@ export function registerOrchestrator(parent: Hono, runner: OrchestratorRunner) {
   app.get('/models', async (c) => {
     const settings = runner.settings(),
       key = JSON.stringify(settings);
-    if (catalog && catalog.settings === key && Date.now() - catalog.time <= 300000) {
-      return c.json({ ...(await catalog.models), codex: await availableCodexModels(settings.codex.model) });
+    if (!catalog || catalog.settings !== key || Date.now() - catalog.time > 300000) {
+      const agy = command([configuredCLI(settings.antigravity, 'agy'), 'models'], { timeout: 12000 }).catch(() => '');
+      catalog = {
+        settings: key,
+        time: Date.now(),
+        models: Promise.all([availableModels(settings), agy]).then(([models, output]) => ({
+          ...models,
+          antigravity: effortOrder([
+            ...new Set(
+              [
+                settings.antigravity?.model ?? '',
+                ...output.split('\n').flatMap((line) => /^([\w./-]+)\t/.exec(line)?.[1] ?? []),
+              ].filter(Boolean),
+            ),
+          ]),
+        })),
+      };
     }
-    const agy = command([configuredCLI(settings.antigravity, 'agy'), 'models'], { timeout: 12000 }).catch(() => '');
-    catalog = {
-      settings: key,
-      time: Date.now(),
-      models: Promise.all([availableModels(settings), agy]).then(([models, output]) => ({
-        ...models,
-        antigravity: [
-          ...new Set(
-            [
-              settings.antigravity?.model ?? '',
-              ...output.split('\n').flatMap((line) => /^([\w./-]+)\t/.exec(line)?.[1] ?? []),
-            ].filter(Boolean),
-          ),
-        ],
-      })),
-    };
-    return c.json(await catalog.models);
+    const [models, codex, levels] = await Promise.all([
+      catalog.models,
+      availableCodexModels(settings.codex.model),
+      codexReasoningLevels(),
+    ]);
+    return c.json({ ...models, codex, efforts: { codex: levels } });
   });
   app.post('/tasks', async (c) => {
     const b = await c.req.json();
