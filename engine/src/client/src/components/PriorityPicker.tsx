@@ -69,12 +69,12 @@ export function PriorityPicker({ title, priority, onChange }: {
       aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined} data-testid="card-priority"
       data-priority={priority ?? "none"}
       onClick={event => { event.stopPropagation(); setOpen(value => !value); }}
-      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded hover:bg-border/50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent ${selected.color}`}>
+      className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md transition-all duration-150 hover:bg-border/60 active:scale-95 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent ${selected.color}`}>
       <selected.icon className="h-3.5 w-3.5" fill={priority === "critical" || priority === "medium" || priority === "low" ? "currentColor" : "none"}
         aria-hidden="true" data-testid="card-priority-icon" />
     </button>
     {open && createPortal(<div ref={popup} id={id} role="menu" aria-label={`Priority for ${title}`}
-      className="fixed z-[100] w-48 max-h-[calc(100vh-16px)] overflow-auto rounded-md border border-border bg-surface p-1 text-xs text-text-primary shadow-xl"
+      className="animate-popover-in fixed z-[100] w-48 max-h-[calc(100vh-16px)] overflow-auto rounded-lg border border-border bg-surface p-1 text-xs text-text-primary shadow-[var(--shadow-popover)]"
       style={position ?? { left: -10000, top: 0 }}
       onClick={event => event.stopPropagation()}
       onKeyDown={event => {
@@ -96,7 +96,7 @@ export function PriorityPicker({ title, priority, onChange }: {
           <button type="button" role="menuitemradio" aria-checked={checked} title={option.label}
             data-priority-option={option.value ?? "none"}
             onClick={event => { event.stopPropagation(); close(true); onChange(option.value); }}
-            className={`flex min-h-8 w-full items-center gap-2 rounded px-2 text-left hover:bg-background focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent ${checked ? "bg-background" : ""}`}>
+            className={`flex min-h-8 w-full items-center gap-2 rounded-md px-2 text-left transition-colors duration-100 hover:bg-background focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent ${checked ? "bg-background font-medium" : ""}`}>
             <Icon className={`h-3.5 w-3.5 shrink-0 ${option.color}`} fill={option.value === "critical" || option.value === "medium" || option.value === "low" ? "currentColor" : "none"}
               aria-hidden="true" />
             <span className="min-w-0 flex-1">{option.label}</span>

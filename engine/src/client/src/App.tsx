@@ -37,9 +37,9 @@ const Orchestrator = lazy(() => import("./orchestrator/Orchestrator").then(page 
 const Workflow = lazy(() => import("./workflow/Workflow").then(page => ({ default: memo(page.default) })));
 const MemoBoardColumn = memo(BoardColumn);
 const resumeInTerminal = (id: string) => notifyNativeResume(id);
-const HEADER_BUTTON = "toolbar-button flex h-8 w-8 shrink-0 items-center justify-center rounded-md border transition-colors hover:border-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60";
+const HEADER_BUTTON = "toolbar-button flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border transition-all duration-150 hover:border-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60";
 const FILTER_LABELS = { project: "All projects", agent: "All agents", model: "All models" };
-const FILTER_CONTROL = "min-w-0 rounded border border-border bg-surface px-2 py-1.5 text-xs text-text-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent";
+const FILTER_CONTROL = "min-w-0 rounded-md border border-border bg-surface px-2.5 py-1.5 text-xs text-text-secondary transition-colors duration-150 hover:border-accent/50 hover:text-text-primary focus-visible:outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30";
 
 function currentPage() {
   return window.location.pathname === "/orchestrator" ? "orchestrator" : window.location.pathname === "/workflow" ? "workflow" : window.location.pathname === "/sessions" ? "sessions" : window.location.pathname === "/git" ? "git" : window.location.pathname === "/stats" ? "stats" : window.location.pathname === "/office" ? "office" : window.location.pathname === "/usage" ? "usage" : "board";
@@ -52,7 +52,7 @@ function ConnectionIndicator(state: "connecting" | "live" | "polling", error: st
     dot = "bg-error";
     text = "Offline";
   } else if (state === "live") {
-    dot = "bg-success shadow-[0_0_8px_#3fb95099]";
+    dot = "bg-success animate-live-dot";
     text = "Connected";
   } else if (state === "polling") {
     dot = "bg-success";
@@ -280,9 +280,9 @@ export default function App() {
     <div className={`h-screen flex flex-col bg-background text-text-primary ${preferences.reduceMotion ? "reduce-office-motion" : ""}`}>
       <header className={`app-toolbar relative shrink-0 flex flex-wrap items-center gap-3 px-4 py-2.5 border-b border-border bg-surface ${desktop ? "md:grid md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]" : ""} ${desktop && preferences.toolbarExpanded ? "toolbar-expanded" : ""}`}>
         <div className="toolbar-brand flex items-center gap-3 min-w-0">
-          <div className="flex items-center gap-2">
-            <img src="/kliprun-icon.png" alt="" className="w-6 h-6" />
-            <h1 className="font-semibold text-lg">KlipRun</h1>
+          <div className="flex items-center gap-2 shrink-0">
+            <img src="/kliprun-icon.png" alt="" className="w-6 h-6 rounded-md" />
+            <h1 className="font-semibold text-base tracking-tight text-white">KlipRun</h1>
           </div>
           {error && <span className={`text-xs text-error ${desktop ? "hidden 2xl:inline" : ""}`}>{error}</span>}
           {desktop ? <div className="hidden 2xl:flex">{ConnectionIndicator(connection, error)}</div> : ConnectionIndicator(connection, error)}
@@ -452,7 +452,7 @@ export default function App() {
             </div>
             {page === "board" && selectedId && (boardDetailsHidden ? (
               <button type="button" onClick={() => setBoardDetailsHidden(false)} aria-label="Show details" title="Show details"
-                className="z-10 flex w-9 shrink-0 items-center justify-center border-l border-border bg-surface text-text-secondary hover:bg-background hover:text-text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent">
+                className="z-10 flex w-9 shrink-0 items-center justify-center border-l border-border bg-surface text-text-secondary transition-colors duration-150 hover:bg-background hover:text-text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-accent">
                 <PanelRightOpen className="w-4 h-4" />
               </button>
             ) : (

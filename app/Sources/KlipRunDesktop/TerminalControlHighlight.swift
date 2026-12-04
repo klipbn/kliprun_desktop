@@ -12,9 +12,10 @@ struct TerminalControlHighlight: ViewModifier {
             .frame(minWidth: compact ? 18 : 26, minHeight: compact ? 18 : 26)
             .padding(.horizontal, compact ? 1 : 4)
             .foregroundStyle(Color.primary.opacity(enabled ? (active ? 1 : 0.8) : 0.35))
-            .background(active ? accent.opacity(0.24) : .clear, in: RoundedRectangle(cornerRadius: 4))
-            .overlay(RoundedRectangle(cornerRadius: 4).stroke(active ? accent.opacity(0.55) : .clear))
-            .contentShape(RoundedRectangle(cornerRadius: 4))
+            .background(active ? accent.opacity(0.22) : .clear, in: RoundedRectangle(cornerRadius: 5))
+            .overlay(RoundedRectangle(cornerRadius: 5).stroke(active ? accent.opacity(0.5) : .clear))
+            .contentShape(RoundedRectangle(cornerRadius: 5))
             .onHover { hovered = $0 }
+            .animation(.easeOut(duration: 0.13), value: hovered)
     }
 }

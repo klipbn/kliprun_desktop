@@ -5,29 +5,82 @@
 @tailwind components;
 @tailwind utilities;
 
-.agent-markdown { line-height: 1.65; overflow-wrap: anywhere; min-width: 0; }
+.agent-markdown { line-height: 1.65; overflow-wrap: anywhere; word-break: break-word; min-width: 0; }
 .agent-markdown > * + * { margin-top: .75rem; }
-.agent-markdown :is(h1, h2, h3, h4, h5, h6) { font-weight: 600; line-height: 1.35; }
-.agent-markdown h1 { font-size: 1.3rem; }
-.agent-markdown h2 { font-size: 1.15rem; }
+.agent-markdown :is(h1, h2, h3, h4, h5, h6) { font-weight: 600; line-height: 1.35; color: var(--theme-strong); letter-spacing: -0.01em; }
+.agent-markdown h1 { font-size: 1.25rem; }
+.agent-markdown h2 { font-size: 1.12rem; }
 .agent-markdown h3 { font-size: 1rem; }
-.agent-markdown :is(ul, ol) { padding-left: 1.5rem; }
+.agent-markdown :is(ul, ol) { padding-left: 1.45rem; }
 .agent-markdown ul { list-style: disc; }
 .agent-markdown ol { list-style: decimal; }
-.agent-markdown li + li { margin-top: .25rem; }
+.agent-markdown li + li { margin-top: .3rem; }
 .agent-markdown li > :is(ul, ol, p) { margin-top: .35rem; }
-.agent-markdown a { color: var(--theme-accent); text-decoration: underline; text-underline-offset: 2px; }
-.agent-markdown code { font-size: .85em; background: var(--theme-background); border-radius: 4px; padding: .15em .35em; }
-.agent-markdown pre { overflow-x: auto; background: var(--theme-background); border: 1px solid var(--theme-border); border-radius: 6px; padding: .75rem; }
-.agent-markdown pre code { padding: 0; background: transparent; white-space: pre; }
-.agent-markdown blockquote { border-left: 3px solid var(--theme-accent); padding-left: .75rem; color: var(--theme-text); }
-.agent-markdown table { border-collapse: collapse; min-width: 100%; }
-.agent-markdown :is(th, td) { border: 1px solid var(--theme-border); padding: .4rem .6rem; }
-.agent-markdown th { background: var(--theme-background); font-weight: 600; }
+.agent-markdown a { color: var(--theme-accent); text-decoration: underline; text-decoration-color: color-mix(in srgb, var(--theme-accent) 50%, transparent); text-underline-offset: 2px; transition: color var(--motion-fast) ease, text-decoration-color var(--motion-fast) ease; }
+.agent-markdown a:hover { text-decoration-color: var(--theme-accent); }
+.agent-markdown code { font-size: .85em; background: color-mix(in srgb, var(--theme-background) 86%, var(--theme-raised)); border: 1px solid var(--border-subtle); border-radius: 4px; padding: .12em .38em; }
+.agent-markdown pre { overflow-x: auto; background: var(--theme-background); border: 1px solid var(--theme-border); border-radius: 8px; padding: .75rem .9rem; }
+.agent-markdown pre code { padding: 0; border: 0; background: transparent; white-space: pre; }
+.agent-markdown blockquote { border-left: 3px solid var(--theme-accent); background: color-mix(in srgb, var(--theme-accent) 5%, transparent); border-radius: 0 6px 6px 0; padding: .45rem .8rem; color: var(--theme-text); }
+.agent-markdown table { border-collapse: collapse; min-width: 100%; font-size: .92em; }
+.agent-markdown :is(th, td) { border: 1px solid var(--theme-border); padding: .45rem .65rem; }
+.agent-markdown th { background: var(--theme-background); font-weight: 600; color: var(--theme-strong); text-align: left; }
 .agent-markdown hr { border-color: var(--theme-border); }
 
 @layer base {
   body {
     @apply bg-background text-text-primary antialiased;
+    text-rendering: optimizeLegibility;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--theme-accent) 28%, transparent);
+    color: var(--theme-strong);
+  }
+
+  button:not(:disabled),
+  a[href],
+  summary,
+  select:not(:disabled) {
+    cursor: pointer;
+  }
+
+  /* Refined thin scrollbars across all panes */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--theme-border) 80%, transparent) transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 7px;
+    height: 7px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background: color-mix(in srgb, var(--theme-border) 75%, transparent);
+    border-radius: 999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+
+  *::-webkit-scrollbar-thumb:hover {
+    background: color-mix(in srgb, var(--theme-muted) 85%, transparent);
+    border: 1px solid transparent;
+    background-clip: content-box;
+  }
+
+  *::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+
+  dialog::backdrop {
+    background: var(--backdrop-scrim);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
   }
 }

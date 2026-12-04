@@ -10,6 +10,8 @@ struct NotificationView: View {
     var klopikSkin: KlopikSkin = .default
     var expiration: DateInterval?
     var expirationPaused = false
+    @State private var dismissHovered = false
+    @State private var actionHovered = false
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 12) {
@@ -24,10 +26,12 @@ struct NotificationView: View {
                         Image(systemName: "xmark")
                             .font(.system(size: 16, weight: .semibold))
                             .frame(width: 36, height: 36)
-                            .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+                            .background(Color.white.opacity(dismissHovered ? 0.16 : 0.08), in: RoundedRectangle(cornerRadius: 8))
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain).foregroundStyle(Color(white: 0.9))
+                    .buttonStyle(.plain).foregroundStyle(Color(white: dismissHovered ? 1.0 : 0.9))
+                    .onHover { dismissHovered = $0 }
+                    .animation(.easeOut(duration: 0.12), value: dismissHovered)
                     .accessibilityLabel("Dismiss notification")
                     .help("Dismiss notification")
                 }
@@ -36,8 +40,15 @@ struct NotificationView: View {
                     .fixedSize(horizontal: false, vertical: true)
                 Text(event.message).font(.system(size: 13)).foregroundStyle(Color(white: 0.75))
                     .fixedSize(horizontal: false, vertical: true)
-                Button(event.actionLabel, action: open)
-                    .font(.system(size: 12, weight: .medium)).buttonStyle(.plain).foregroundStyle(accent)
+                Button(action: open) {
+                    Text(event.actionLabel)
+                        .font(.system(size: 12, weight: .medium))
+                        .padding(.horizontal, 8).padding(.vertical, 4)
+                        .background(accent.opacity(actionHovered ? 0.18 : 0.08), in: RoundedRectangle(cornerRadius: 6))
+                }
+                .buttonStyle(.plain).foregroundStyle(accent)
+                .onHover { actionHovered = $0 }
+                .animation(.easeOut(duration: 0.12), value: actionHovered)
             }
             .padding(16).frame(width: 285, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: 16).fill(Color(red: 0.05, green: 0.07, blue: 0.10)))

@@ -58,7 +58,7 @@ export function AgentTextView({ messages }: { messages: DetailMessage[] }) {
       const timestamp = message.completed ?? message.created;
       const date = timestamp !== null && Number.isFinite(timestamp) ? new Date(timestamp) : null;
       const exactTime = date?.toLocaleString();
-      return <article key={index} className="agent-markdown rounded-md border border-border bg-surface/60 p-3 text-sm text-text-primary"
+      return <article key={index} className="agent-markdown rounded-lg border border-border bg-surface/65 p-3.5 text-sm text-text-primary transition-colors duration-150 hover:border-border/90"
         data-testid="agent-text-message">
         {date && <time dateTime={date.toISOString()} title={exactTime}
           className="block text-[11px] text-text-secondary">
@@ -80,8 +80,8 @@ function MessageView({ message }: { message: DetailMessage }) {
   const isUser = message.role === "user";
   return (
     <div
-      className={`rounded-md border p-2.5 space-y-1.5 ${
-        message.error ? "border-error/40 bg-error/5" : isUser ? "border-border bg-surface" : "border-border bg-surface/60"
+      className={`rounded-lg border p-3 space-y-1.5 transition-colors duration-150 ${
+        message.error ? "border-error/40 bg-error/5" : isUser ? "border-border bg-surface" : "border-border/90 bg-surface/60"
       }`}
       data-testid="detail-message"
     >
@@ -111,16 +111,16 @@ function MessageView({ message }: { message: DetailMessage }) {
         )}
       </div>
       {message.text && (
-        <p className="text-sm whitespace-pre-wrap break-words text-text-primary max-h-64 overflow-y-auto">
+        <p className="text-sm whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-text-primary max-h-64 overflow-y-auto leading-relaxed">
           {message.text}
         </p>
       )}
       {message.tools.length > 0 && (
         <div className="space-y-1">
           {message.tools.map((tool, index) => (
-            <div key={index} className="flex items-center gap-2 text-xs text-text-secondary">
+            <div key={index} className="flex items-center gap-2 text-xs text-text-secondary min-w-0">
               <Wrench className="w-3 h-3 shrink-0" />
-              <span className="text-text-primary">{tool.skill_name ?? tool.tool ?? "tool"}</span>
+              <span className="text-text-primary truncate">{tool.skill_name ?? tool.tool ?? "tool"}</span>
               {tool.status === "running" ? (
                 <Loader2 className="w-3 h-3 text-accent animate-spin" />
               ) : tool.status === "error" || tool.status === "failed" ? (
@@ -297,13 +297,13 @@ export function DetailsPanel({ sessionId, onClose, onHide }: Props) {
 
   return (
     <aside
-      className="fixed inset-0 z-50 w-full md:relative md:inset-auto md:z-auto md:w-[420px] shrink-0 border-l border-border bg-surface md:bg-surface/50 flex flex-col min-h-0"
+      className="animate-slide-in-right fixed inset-0 z-50 w-full md:relative md:inset-auto md:z-auto md:w-[420px] shrink-0 border-l border-border bg-surface md:bg-surface/65 flex flex-col min-h-0"
       data-testid="details-panel"
       style={hasDesktopBridge() ? { width: panelWidth, minWidth: panelWidth, maxWidth: "calc(100vw - 340px)" } : undefined}
     >
       {hasDesktopBridge() && <div role="separator" aria-orientation="vertical" aria-label="Resize details panel" tabIndex={0}
         data-testid="detail-resize-handle"
-        className="hidden md:block absolute -left-1 top-0 bottom-0 w-2 z-20 cursor-col-resize hover:bg-accent/30 focus-visible:bg-accent/30"
+        className="hidden md:block absolute -left-1 top-0 bottom-0 w-2 z-20 cursor-col-resize transition-colors duration-150 hover:bg-accent/35 focus-visible:bg-accent/35"
         style={{ touchAction: "none" }}
         onPointerDown={(event) => {
           if (event.button !== 0) return;
@@ -325,17 +325,17 @@ export function DetailsPanel({ sessionId, onClose, onHide }: Props) {
           event.preventDefault();
           setPanelWidth(resizedDetailsWidth(panelWidth, 0, event.key === "ArrowLeft" ? -20 : 20, window.innerWidth));
         }} />}
-      <div className="shrink-0 flex items-start gap-2 px-3 py-2 border-b border-border">
-        <h2 className="text-sm font-medium whitespace-pre-wrap break-words min-w-0 flex-1 text-white" title={detail?.title ?? sessionId}>
+      <div className="shrink-0 flex items-start gap-2 px-3.5 py-2.5 border-b border-border">
+        <h2 className="text-sm font-semibold whitespace-pre-wrap break-words [overflow-wrap:anywhere] min-w-0 flex-1 text-white leading-snug" title={detail?.title ?? sessionId}>
           {detail?.title ?? sessionId}
         </h2>
-        {detail && <span className="inline-flex items-center gap-1 text-[10px] text-text-secondary shrink-0">
+        {detail && <span className="inline-flex items-center gap-1 rounded-md border border-border/80 bg-background/50 px-1.5 py-0.5 text-[10px] text-text-secondary shrink-0">
           <HarnessIcon source={detail.source} />{SESSION_SOURCE_NAMES[detail.source]}
         </span>}
         {onHide && <button
           type="button"
           onClick={onHide}
-          className="p-1 rounded hover:bg-background text-white"
+          className="p-1.5 rounded-md text-text-secondary transition-colors duration-150 hover:bg-background hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent"
           aria-label="Hide details"
           title="Hide details"
         >
@@ -344,7 +344,7 @@ export function DetailsPanel({ sessionId, onClose, onHide }: Props) {
         <button
           type="button"
           onClick={onClose}
-          className="p-1 rounded hover:bg-background text-white"
+          className="p-1.5 rounded-md text-text-secondary transition-colors duration-150 hover:bg-background hover:text-white focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent"
           aria-label="Close details"
         >
           <X className="w-4 h-4" />
@@ -386,14 +386,14 @@ export function DetailsPanel({ sessionId, onClose, onHide }: Props) {
           ))}
         </div>
       )}
-      <div className="shrink-0 flex flex-wrap items-center gap-1 px-2 py-1.5 border-b border-border">
+      <div className="shrink-0 flex flex-wrap items-center gap-1 px-2.5 py-1.5 border-b border-border">
         {TABS.map(({ key, label, icon: Icon }) => (
           <button
             key={key}
             type="button"
             onClick={() => setTab(key)}
-            className={`flex items-center gap-1 px-2 py-1 rounded text-xs transition-colors ${
-              tab === key ? "bg-accent/10 text-accent" : "text-text-secondary hover:bg-background"
+            className={`flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-medium transition-all duration-150 ${
+              tab === key ? "bg-accent/15 text-accent shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--theme-accent)_30%,transparent)]" : "text-text-secondary hover:bg-background hover:text-text-primary"
             }`}
             aria-pressed={tab === key}
             data-testid={`tab-${key}`}

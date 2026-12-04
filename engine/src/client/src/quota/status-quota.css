@@ -4,8 +4,9 @@
 .status-quotas, .status-quota-empty { color: #fff; }
 :root:is([data-theme="daybreak"], [data-theme="paper"]) :is(.status-quotas, .status-quota-empty) { color: #000; }
 .status-quotas { display: flex; flex: 0 1 auto; flex-wrap: wrap; align-items: center; column-gap: 14px; row-gap: 8px; min-width: 0; }
-.status-quota { display: flex; align-items: center; gap: 7px; padding: 2px 0; color: inherit; text-align: left; font-size: 11px; border-radius: 3px; }
-button.status-quota:hover .status-quota-name, .status-quota-empty:hover { text-decoration: underline; }
+.status-quota { display: flex; align-items: center; gap: 7px; padding: 2px 5px; margin: -2px -5px; color: inherit; text-align: left; font-size: 11px; border-radius: 5px; transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out); }
+button.status-quota:hover { background: var(--surface-hover); }
+button.status-quota:hover .status-quota-name, .status-quota-empty:hover { text-decoration: underline; text-underline-offset: 2px; }
 .status-quota:focus-visible, .status-quota-empty:focus-visible { outline: 1px solid var(--theme-accent); outline-offset: 3px; }
 .status-quota-name { white-space: nowrap; }
 .status-quota-name small { display: block; font-size: 8px; line-height: 11px; }
@@ -23,11 +24,12 @@ button.status-quota:hover .status-quota-name, .status-quota-empty:hover { text-d
   .status-quotas { order: 2; flex-basis: 100%; border-top: 1px solid color-mix(in srgb, var(--theme-border) 50%, transparent); padding-top: 7px; }
 }
 
-.status-usage-toggle { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 24px; height: 24px; padding: 0; border: 1px solid var(--theme-border); border-radius: 5px; color: var(--theme-text); font-size: 11px; }
-.status-usage-toggle:hover, .status-usage-toggle[aria-expanded="true"] { background: var(--theme-raised); color: var(--theme-strong); border-color: var(--theme-accent); }
+.status-usage-toggle { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 24px; height: 24px; padding: 0; border: 1px solid var(--theme-border); border-radius: 6px; color: var(--theme-text); font-size: 11px; transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out); }
+.status-usage-toggle:hover, .status-usage-toggle[aria-expanded="true"] { background: var(--surface-hover); color: var(--theme-strong); border-color: var(--theme-accent); }
 .status-usage-toggle:focus-visible { outline: 1px solid var(--theme-accent); outline-offset: 3px; }
 .status-quotas-expanded { order: 3; flex-basis: 100%; display: flex; align-items: flex-start; justify-content: flex-end; gap: 8px; border-top: 1px solid var(--theme-border); padding: 10px 0 4px; max-height: 280px; overflow-y: auto; }
-.status-quotas-expanded .status-quota { display: block; flex: 0 0 260px; width: 260px; max-width: 100%; min-width: 0; padding: 0; border: 1px solid var(--theme-border); border-radius: 7px; background: var(--theme-raised); overflow: hidden; }
+.status-quotas-expanded .status-quota { display: block; flex: 0 0 260px; width: 260px; max-width: 100%; min-width: 0; padding: 0; margin: 0; border: 1px solid var(--theme-border); border-radius: 8px; background: var(--theme-raised); overflow: hidden; box-shadow: var(--shadow-card); transition: border-color var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out); }
+.status-quotas-expanded .status-quota:hover { border-color: var(--border-hover); box-shadow: var(--shadow-card-hover); }
 .status-quota-card-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 35px; padding: 7px 10px; border-bottom: 1px solid var(--theme-border); }
 .status-quotas-expanded .status-quota-name { font-size: 14px; font-weight: 600; line-height: 18px; }
 .status-quota-meta { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; line-height: 16px; color: var(--theme-text); }

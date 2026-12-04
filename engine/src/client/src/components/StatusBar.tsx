@@ -35,12 +35,12 @@ export function StatusBar({ sessionCount, projectCount, running, agentsRunning, 
       className="status-bar shrink-0 flex items-center gap-3 px-4 py-1.5 border-t border-border bg-surface text-xs"
       aria-label="Application status"
     >
-      <div className="status-bar-counts flex items-center gap-3 min-w-0">
-        <span className="flex items-center gap-1.5 text-text-primary" data-testid="session-count">
+      <div className="status-bar-counts flex items-center gap-3 min-w-0 tabular-nums">
+        <span className="flex items-center gap-1.5 text-text-primary whitespace-nowrap" data-testid="session-count">
           <SquareTerminal className="w-3.5 h-3.5 text-accent" />
           {plural(sessionCount, "session")}
         </span>
-        <span className="flex items-center gap-1.5 text-text-primary" data-testid="project-count">
+        <span className="flex items-center gap-1.5 text-text-primary whitespace-nowrap" data-testid="project-count">
           <Folder className="w-3.5 h-3.5 text-accent" />
           {plural(projectCount, "project")}
         </span>
@@ -80,10 +80,10 @@ export function StatusBar({ sessionCount, projectCount, running, agentsRunning, 
               <StatusSessions label={`${agent.name} sessions`} cards={cards.filter(card => card.agent?.name === agent.name && card.terminal?.session_id !== null)} onSelect={onSelect} key={agent.name}>
               <span
                 key={agent.name}
-                className={`px-2 py-0.5 rounded-full border shrink-0 ${
+                className={`px-2 py-0.5 rounded-full border shrink-0 transition-colors duration-150 ${
                   agent.working
-                    ? "bg-accent/10 text-accent border-accent/40"
-                    : "bg-surface text-text-secondary border-border"
+                    ? "bg-accent/12 text-accent border-accent/45"
+                    : "bg-surface text-text-secondary border-border hover:border-accent/40 hover:text-text-primary"
                 }`}
               >
                 {agent.name}
