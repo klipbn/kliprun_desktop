@@ -9,7 +9,7 @@
 .git-history-search button{display:flex;align-items:center;justify-content:center;width:20px;height:20px;flex-shrink:0;padding:0;border:0;border-radius:3px;background:transparent;color:var(--theme-muted);cursor:pointer}
 .git-history-search button:hover{color:var(--theme-strong);background:var(--theme-raised)}
 .git-history-count{display:block;padding-top:5px;color:var(--theme-muted);font-size:10px;line-height:14px}
-.git-history-list .git-history-row{position:relative;display:flex;align-items:stretch;gap:8px;width:100%;min-height:49px;margin:0;padding:7px 10px;border:0;border-radius:0;text-align:left;color:var(--theme-text);background:transparent;cursor:pointer}
+.git-history-list .git-history-row{position:relative;display:flex;align-items:stretch;gap:8px;width:100%;min-height:49px;margin:0;padding:7px 10px;border:0;border-radius:0;text-align:left;color:var(--theme-text);background:transparent;cursor:pointer;transition:background-color var(--motion-fast) var(--ease-out)}
 .git-history-list .git-history-row:hover{background:var(--theme-raised)}
 .git-history-list .git-history-row.is-selected{background:color-mix(in srgb,var(--theme-accent) 15%,transparent)}
 .git-history-list .git-history-row:focus-visible{outline:1px solid var(--theme-accent);outline-offset:-1px}

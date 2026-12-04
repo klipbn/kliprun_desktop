@@ -1,4 +1,4 @@
-.git-workspace .git-review-tree .git-file{min-height:27px;align-items:stretch;border-left:2px solid transparent}
+.git-workspace .git-review-tree .git-file{min-height:27px;align-items:stretch;border-left:2px solid transparent;transition:background-color var(--motion-fast) var(--ease-out),border-color var(--motion-fast) var(--ease-out)}
 .git-workspace .git-review-tree .git-file:hover{background:var(--theme-raised)}
 .git-workspace .git-review-tree .git-file.is-selected{background:color-mix(in srgb,var(--theme-accent) 12%,var(--theme-surface));border-left-color:var(--theme-accent)}
 .git-workspace .git-review-tree .git-file.is-selected:hover{background:color-mix(in srgb,var(--theme-accent) 20%,var(--theme-surface))}

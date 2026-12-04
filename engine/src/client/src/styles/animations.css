@@ -3,23 +3,23 @@
   0%,
   100% {
     transform: scale(1);
-    opacity: 0.8;
+    opacity: 0.82;
   }
   50% {
-    transform: scale(1.15);
+    transform: scale(1.14);
     opacity: 1;
   }
 }
 
 .animate-waiting-user-icon {
-  animation: waiting-user-icon-pulse 1.5s ease-in-out infinite;
+  animation: waiting-user-icon-pulse 1.6s ease-in-out infinite;
 }
 
 /* Subtle card entry */
 @keyframes fade-in {
   from {
     opacity: 0;
-    transform: translateY(2px);
+    transform: translateY(4px);
   }
   to {
     opacity: 1;
@@ -28,13 +28,77 @@
 }
 
 .animate-fade-in {
-  animation: fade-in 200ms ease-out forwards;
+  animation: fade-in var(--motion-base, 180ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+
+/* Popover / dropdown menu entrance */
+@keyframes popover-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-popover-in {
+  animation: popover-in var(--motion-fast, 120ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+
+/* Modal dialog entrance */
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-dialog-in,
+dialog[open] {
+  animation: dialog-in var(--motion-base, 180ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+
+/* Side drawer / details panel entrance */
+@keyframes slide-in-right {
+  from {
+    opacity: 0;
+    transform: translateX(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.animate-slide-in-right {
+  animation: slide-in-right var(--motion-base, 180ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
+}
+
+/* Live status breathing glow */
+@keyframes live-dot-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--theme-success) 55%, transparent);
+  }
+  60% {
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--theme-success) 0%, transparent);
+  }
+}
+
+.animate-live-dot {
+  animation: live-dot-pulse 2.4s ease-out infinite;
 }
 
 /* Session update pulse when a card's data changes */
 @keyframes session-update-pulse {
   0% {
-    background-color: rgba(88, 166, 255, 0.08);
+    background-color: color-mix(in srgb, var(--theme-accent) 12%, transparent);
   }
   100% {
     background-color: transparent;
@@ -42,13 +106,28 @@
 }
 
 .animate-session-update {
-  animation: session-update-pulse 400ms ease-out forwards;
+  animation: session-update-pulse 420ms ease-out forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .animate-waiting-user-icon,
   .animate-fade-in,
-  .animate-session-update {
+  .animate-popover-in,
+  .animate-dialog-in,
+  .animate-slide-in-right,
+  .animate-live-dot,
+  .animate-session-update,
+  dialog[open] {
     animation: none !important;
   }
+}
+
+.reduce-office-motion .animate-waiting-user-icon,
+.reduce-office-motion .animate-fade-in,
+.reduce-office-motion .animate-popover-in,
+.reduce-office-motion .animate-dialog-in,
+.reduce-office-motion .animate-slide-in-right,
+.reduce-office-motion .animate-live-dot,
+.reduce-office-motion dialog[open] {
+  animation: none !important;
 }

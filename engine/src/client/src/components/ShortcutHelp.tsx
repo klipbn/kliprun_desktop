@@ -30,18 +30,18 @@ export function ShortcutHelp() {
   const dialog = useRef<HTMLDialogElement>(null);
   return <>
     <button type="button" onClick={() => dialog.current?.showModal()} aria-label="Keyboard shortcuts" title="Keyboard shortcuts"
-      className="toolbar-button flex shrink-0 items-center justify-center w-8 h-8 rounded-md border border-border text-text-primary hover:border-accent/40 hover:bg-white/10 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
+      className="toolbar-button flex shrink-0 items-center justify-center w-8 h-8 rounded-lg border border-border text-text-primary hover:border-accent/40 hover:bg-white/10 transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/60"
       data-testid="keyboard-shortcuts-button">
       <CircleHelp className="w-4 h-4" />
       <span className="toolbar-label" aria-hidden="true">Shortcuts</span>
     </button>
     <dialog ref={dialog} aria-labelledby="keyboard-shortcuts-title"
-      className="w-full max-w-lg max-h-[85vh] rounded-xl border border-border bg-surface p-0 text-text-primary shadow-2xl backdrop:bg-black/70">
+      className="w-full max-w-lg max-h-[85vh] rounded-xl border border-border bg-surface p-0 text-text-primary shadow-[var(--shadow-dialog)]">
       <div className="max-h-[85vh] overflow-y-auto p-5">
         <header className="flex items-center justify-between gap-4 mb-4">
-          <h2 id="keyboard-shortcuts-title" className="text-base font-semibold">Keyboard shortcuts</h2>
+          <h2 id="keyboard-shortcuts-title" className="text-base font-semibold text-white">Keyboard shortcuts</h2>
           <button type="button" onClick={() => dialog.current?.close()} aria-label="Close keyboard shortcuts"
-            className="p-1.5 rounded-md text-text-secondary hover:text-text-primary hover:bg-background">
+            className="p-1.5 rounded-md text-text-secondary transition-colors duration-150 hover:text-text-primary hover:bg-background">
             <X className="w-4 h-4" />
           </button>
         </header>
@@ -50,8 +50,8 @@ export function ShortcutHelp() {
             <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-accent">{group.title}</h3>
             <ul className="space-y-2">
               {group.shortcuts.map(([action, keys]) => <li key={action} className="flex items-center justify-between gap-3 text-xs">
-                <span className="text-text-secondary">{action}</span>
-                <kbd className="shrink-0 rounded border border-border bg-background px-1.5 py-1 font-mono text-text-primary">{keys}</kbd>
+                <span className="text-text-secondary min-w-0">{action}</span>
+                <kbd className="shrink-0 rounded-md border border-border bg-background px-1.5 py-0.5 font-mono text-[11px] text-text-primary shadow-[0_1px_0_var(--theme-border)]">{keys}</kbd>
               </li>)}
             </ul>
           </section>)}

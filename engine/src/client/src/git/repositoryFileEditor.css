@@ -4,7 +4,7 @@
 .repository-editor-breadcrumbs>span{flex-shrink:0}.repository-editor-breadcrumbs>svg{flex-shrink:0;opacity:.55}.repository-editor-breadcrumbs .repository-breadcrumb-current{color:var(--theme-text);overflow:hidden;text-overflow:ellipsis;flex-shrink:1}
 .repository-editor-dirty{font-size:10px;color:#e5bb71;flex-shrink:0}
 .repository-editor-feedback{font-size:10px;color:#98c379;text-align:right;white-space:nowrap}
-.repository-editor-toolbar .git-icon-button{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;flex-shrink:0;padding:4px;color:var(--theme-muted);border:0;background:none;border-radius:4px;cursor:pointer}
+.repository-editor-toolbar .git-icon-button{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;flex-shrink:0;padding:4px;color:var(--theme-muted);border:0;background:none;border-radius:5px;cursor:pointer;transition:background-color var(--motion-fast) var(--ease-out),color var(--motion-fast) var(--ease-out)}
 .repository-editor-toolbar .git-icon-button:hover:not(:disabled),.repository-editor-toolbar .git-icon-button[aria-pressed=true]{color:var(--theme-text);background:var(--theme-surface)}
 .repository-editor-toolbar .repository-editor-save:not(:disabled){color:var(--theme-accent)}
 .repository-code-editor{flex:1;min-height:0;min-width:0;overflow:hidden}.repository-code-editor[hidden]{display:none}
@@ -47,7 +47,7 @@
 .repository-editor-body.is-split>.repository-visual-editor,.repository-editor-body.is-split>.repository-html-preview-pane{order:0;flex:0 0 var(--repository-split,50%);width:auto}
 .repository-editor-body.is-split>.repository-split-handle{order:1}
 .repository-editor-body.is-split>.repository-code-editor{order:2;flex:1 1 0;border-left:1px solid var(--theme-border)}
-.repository-split-handle{flex:0 0 5px;margin:0 -2px 0 -3px;cursor:col-resize;z-index:1;background:transparent}
+.repository-split-handle{flex:0 0 5px;margin:0 -2px 0 -3px;cursor:col-resize;z-index:1;background:transparent;transition:background-color var(--motion-fast) var(--ease-out)}
 .repository-split-handle:hover,.repository-split-handle:focus-visible,.is-resizing>.repository-split-handle{background:color-mix(in srgb,var(--theme-accent) 55%,transparent);outline:0}
 .repository-editor-body.is-resizing iframe{pointer-events:none}
 @container (max-width:720px){

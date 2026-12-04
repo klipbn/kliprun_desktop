@@ -40,23 +40,9 @@ struct SettingsView: View {
             }.padding(20)
             HStack(spacing: 4) {
                 ForEach(sections, id: \.0) { name, icon in
-                    Button { section = name } label: {
-                        VStack(spacing: 6) {
-                            ZStack(alignment: .topTrailing) {
-                                Image(systemName: icon).font(.system(size: 15))
-                                if name == "Updates", updater.availableVersion != nil {
-                                    Circle().fill(.orange).frame(width: 5, height: 5).offset(x: 5, y: -2)
-                                }
-                            }
-                            Text(name).font(.system(size: 10, weight: .medium)).lineLimit(1)
-                        }
-                        .frame(maxWidth: .infinity).padding(.vertical, 10)
-                        .foregroundStyle(section == name ? SettingsStyle.accent : Color.secondary)
-                        .background(section == name ? SettingsStyle.accent.opacity(0.1) : .clear, in: RoundedRectangle(cornerRadius: 7))
-                        .contentShape(Rectangle())
+                    SettingsSectionTab(name: name, icon: icon, selected: section == name, hasBadge: name == "Updates" && updater.availableVersion != nil) {
+                        section = name
                     }
-                    .buttonStyle(.plain).accessibilityLabel(name)
-                    .accessibilityAddTraits(section == name ? .isSelected : [])
                 }
             }.padding(.horizontal, 16).padding(.bottom, 16)
             Divider().overlay(SettingsStyle.border)
@@ -272,12 +258,9 @@ struct SettingsView: View {
             Text(title).foregroundStyle(.secondary)
             HStack(spacing: 4) {
                 ForEach(values, id: \.1) { label, value in
-                    Button { store.updatePreferences { $0[keyPath: key] = value } } label: {
-                        Text(label).font(.system(size: 11, weight: .medium)).frame(maxWidth: .infinity).padding(.vertical, 8)
-                            .foregroundStyle(store.preferences[keyPath: key] == value ? SettingsStyle.accent : Color.secondary)
-                            .background(store.preferences[keyPath: key] == value ? SettingsStyle.accent.opacity(0.12) : .clear, in: RoundedRectangle(cornerRadius: 5))
-                            .contentShape(Rectangle())
-                    }.buttonStyle(.plain).accessibilityAddTraits(store.preferences[keyPath: key] == value ? .isSelected : [])
+                    SettingsChoiceButton(label: label, selected: store.preferences[keyPath: key] == value) {
+                        store.updatePreferences { $0[keyPath: key] = value }
+                    }
                 }
             }.padding(3).background(SettingsStyle.background, in: RoundedRectangle(cornerRadius: 7))
         }
@@ -292,6 +275,7 @@ struct KlopikSkinOption: View {
     let skin: KlopikSkin
     let selected: Bool
     let action: () -> Void
+    @State private var hovered = false
 
     var body: some View {
         Button(action: action) {
@@ -308,14 +292,71 @@ struct KlopikSkinOption: View {
                 }
             }
             .frame(maxWidth: .infinity).padding(8)
-            .foregroundStyle(selected ? SettingsStyle.accent : Color.secondary)
-            .background(selected ? SettingsStyle.accent.opacity(0.1) : SettingsStyle.background, in: RoundedRectangle(cornerRadius: 6))
-            .overlay(RoundedRectangle(cornerRadius: 6).stroke(selected ? SettingsStyle.accent : SettingsStyle.border))
+            .foregroundStyle(selected ? SettingsStyle.accent : (hovered ? Color.primary : Color.secondary))
+            .background(selected ? SettingsStyle.accent.opacity(0.12) : (hovered ? SettingsStyle.surface : SettingsStyle.background), in: RoundedRectangle(cornerRadius: 7))
+            .overlay(RoundedRectangle(cornerRadius: 7).stroke(selected ? SettingsStyle.accent : (hovered ? SettingsStyle.accent.opacity(0.45) : SettingsStyle.border)))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain).accessibilityLabel("Klopik skin: \(skin.label)")
+        .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+        .animation(.easeOut(duration: 0.14), value: hovered)
+        .accessibilityLabel("Klopik skin: \(skin.label)")
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("klopik-skin-\(skin.rawValue)")
+    }
+}
+
+private struct SettingsSectionTab: View {
+    let name: String
+    let icon: String
+    let selected: Bool
+    let hasBadge: Bool
+    let action: () -> Void
+    @State private var hovered = false
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 6) {
+                ZStack(alignment: .topTrailing) {
+                    Image(systemName: icon).font(.system(size: 15))
+                    if hasBadge {
+                        Circle().fill(.orange).frame(width: 5, height: 5).offset(x: 5, y: -2)
+                    }
+                }
+                Text(name).font(.system(size: 10, weight: .medium)).lineLimit(1)
+            }
+            .frame(maxWidth: .infinity).padding(.vertical, 10)
+            .foregroundStyle(selected ? SettingsStyle.accent : (hovered ? Color.primary : Color.secondary))
+            .background(selected ? SettingsStyle.accent.opacity(0.12) : (hovered ? Color.primary.opacity(0.05) : .clear), in: RoundedRectangle(cornerRadius: 7))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+        .animation(.easeOut(duration: 0.13), value: hovered)
+        .animation(.easeOut(duration: 0.15), value: selected)
+        .accessibilityLabel(name)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+private struct SettingsChoiceButton: View {
+    let label: String
+    let selected: Bool
+    let action: () -> Void
+    @State private var hovered = false
+
+    var body: some View {
+        Button(action: action) {
+            Text(label).font(.system(size: 11, weight: .medium)).frame(maxWidth: .infinity).padding(.vertical, 8)
+                .foregroundStyle(selected ? SettingsStyle.accent : (hovered ? Color.primary : Color.secondary))
+                .background(selected ? SettingsStyle.accent.opacity(0.14) : (hovered ? Color.primary.opacity(0.05) : .clear), in: RoundedRectangle(cornerRadius: 5))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovered = $0 }
+        .animation(.easeOut(duration: 0.12), value: hovered)
+        .animation(.easeOut(duration: 0.14), value: selected)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
@@ -334,11 +375,12 @@ private struct ThemeOptionRow: View {
             }
             .padding(.horizontal, 9).frame(height: 30)
             .foregroundStyle(.primary)
-            .background(hovered ? SettingsStyle.accent.opacity(0.14) : .clear, in: RoundedRectangle(cornerRadius: 4))
+            .background(hovered ? SettingsStyle.accent.opacity(0.14) : .clear, in: RoundedRectangle(cornerRadius: 5))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .onHover { hovered = $0 }
+        .animation(.easeOut(duration: 0.12), value: hovered)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

@@ -27,34 +27,75 @@ enum SettingsStyle {
 
 struct SettingsButtonStyle: ButtonStyle {
     var primary = false
-    @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.system(size: 12, weight: .medium))
-            .padding(.horizontal, 12).padding(.vertical, 8)
-            .foregroundStyle(primary ? SettingsStyle.accent : Color.primary)
-            .background(primary ? SettingsStyle.accent.opacity(configuration.isPressed ? 0.25 : 0.12) : Color.primary.opacity(configuration.isPressed ? 0.10 : 0.04),
-                        in: RoundedRectangle(cornerRadius: 7))
-            .overlay(RoundedRectangle(cornerRadius: 7).stroke(primary ? SettingsStyle.accent.opacity(0.45) : SettingsStyle.border))
-            .opacity(enabled ? 1 : 0.4)
-            .contentShape(RoundedRectangle(cornerRadius: 7))
+        BodyView(configuration: configuration, primary: primary)
+    }
+
+    private struct BodyView: View {
+        let configuration: Configuration
+        let primary: Bool
+        @State private var hovered = false
+        @Environment(\.isEnabled) private var enabled
+
+        var body: some View {
+            let active = hovered && enabled
+            configuration.label
+                .font(.system(size: 12, weight: .medium))
+                .padding(.horizontal, 12).padding(.vertical, 8)
+                .foregroundStyle(primary ? SettingsStyle.accent : Color.primary)
+                .background(
+                    primary
+                        ? SettingsStyle.accent.opacity(configuration.isPressed ? 0.26 : (active ? 0.19 : 0.12))
+                        : Color.primary.opacity(configuration.isPressed ? 0.12 : (active ? 0.08 : 0.04)),
+                    in: RoundedRectangle(cornerRadius: 7)
+                )
+                .overlay(
+                    RoundedRectangle(cornerRadius: 7)
+                        .stroke(primary ? SettingsStyle.accent.opacity(active ? 0.7 : 0.45) : (active ? SettingsStyle.accent.opacity(0.45) : SettingsStyle.border))
+                )
+                .scaleEffect(configuration.isPressed ? 0.98 : 1.0)
+                .opacity(enabled ? 1 : 0.4)
+                .contentShape(RoundedRectangle(cornerRadius: 7))
+                .onHover { hovered = $0 }
+                .animation(.easeOut(duration: 0.13), value: hovered)
+                .animation(.easeOut(duration: 0.09), value: configuration.isPressed)
+        }
     }
 }
 
 struct SettingsToggleStyle: ToggleStyle {
     func makeBody(configuration: Configuration) -> some View {
-        Button { configuration.isOn.toggle() } label: {
-            HStack(spacing: 12) {
-                configuration.label.foregroundStyle(.primary)
-                Spacer(minLength: 8)
-                Capsule().fill(configuration.isOn ? SettingsStyle.accent : SettingsStyle.border)
-                    .frame(width: 30, height: 18)
-                    .overlay(Circle().fill(.white).frame(width: 12, height: 12).offset(x: configuration.isOn ? 6 : -6))
-            }.contentShape(Rectangle())
+        BodyView(configuration: configuration)
+    }
+
+    private struct BodyView: View {
+        let configuration: Configuration
+        @State private var hovered = false
+
+        var body: some View {
+            Button { configuration.isOn.toggle() } label: {
+                HStack(spacing: 12) {
+                    configuration.label.foregroundStyle(.primary)
+                    Spacer(minLength: 8)
+                    Capsule()
+                        .fill(configuration.isOn ? SettingsStyle.accent : (hovered ? SettingsStyle.border.opacity(1.2) : SettingsStyle.border))
+                        .frame(width: 32, height: 18)
+                        .overlay(
+                            Circle()
+                                .fill(.white)
+                                .shadow(color: .black.opacity(0.2), radius: 1, y: 0.5)
+                                .frame(width: 13, height: 13)
+                                .offset(x: configuration.isOn ? 7 : -7)
+                        )
+                        .animation(.spring(response: 0.22, dampingFraction: 0.78), value: configuration.isOn)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .onHover { hovered = $0 }
+            .accessibilityValue(configuration.isOn ? "On" : "Off")
+            .accessibilityAddTraits(configuration.isOn ? .isSelected : [])
         }
-        .buttonStyle(.plain)
-        .accessibilityValue(configuration.isOn ? "On" : "Off")
-        .accessibilityAddTraits(configuration.isOn ? .isSelected : [])
     }
 }
 

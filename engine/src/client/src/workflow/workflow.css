@@ -1,6 +1,7 @@
 .workflow-view{display:flex;flex-direction:column;flex:1;min-height:0;min-width:0;background:var(--theme-background,#0d1117);color:var(--theme-text,#e6edf3);font-size:12px;overflow:auto}
-.workflow-view button,.workflow-dialog button,.workflow-link{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--theme-border,#30363d);border-radius:6px;background:var(--theme-surface,#161b22);padding:6px 10px;min-height:30px;color:inherit;font:inherit;cursor:pointer;text-decoration:none}
-.workflow-view button:hover,.workflow-dialog button:hover,.workflow-link:hover{border-color:#58a6ff;background:#58a6ff14}
+.workflow-view button,.workflow-dialog button,.workflow-link{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--theme-border,#30363d);border-radius:7px;background:var(--theme-surface,#161b22);padding:6px 10px;min-height:30px;color:inherit;font:inherit;cursor:pointer;text-decoration:none;transition:background-color var(--motion-fast) var(--ease-out),border-color var(--motion-fast) var(--ease-out),color var(--motion-fast) var(--ease-out),transform var(--motion-fast) var(--ease-out)}
+.workflow-view button:hover:not(:disabled),.workflow-dialog button:hover:not(:disabled),.workflow-link:hover{border-color:var(--theme-accent,#58a6ff);background:color-mix(in srgb,var(--theme-accent,#58a6ff) 10%,var(--theme-surface,#161b22))}
+.workflow-view button:active:not(:disabled),.workflow-dialog button:active:not(:disabled){transform:scale(0.98)}
 .workflow-view button:disabled,.workflow-dialog button:disabled{opacity:.4;cursor:default}
 .workflow-view button:focus-visible,.workflow-dialog button:focus-visible,.workflow-view input:focus-visible,.workflow-view textarea:focus-visible,.workflow-view select:focus-visible{outline:2px solid #58a6ff;outline-offset:2px}
 .workflow-view svg,.workflow-dialog button svg{width:15px;height:15px;flex-shrink:0}
@@ -37,8 +38,9 @@
 .workflow-edge.invalid{color:#f85149}
 .workflow-edge .edge-hit{fill:none;stroke:transparent;stroke-width:18;pointer-events:stroke;cursor:pointer}
 .workflow-edge text{font-size:11px;fill:currentColor;paint-order:stroke;stroke:var(--theme-background,#0d1117);stroke-width:5px;stroke-linejoin:round;pointer-events:auto;cursor:pointer}
-.workflow-card{position:absolute;width:250px;height:150px;box-sizing:border-box;border:1px solid var(--theme-border,#30363d);border-radius:10px;background:var(--theme-surface,#161b22);box-shadow:0 5px 14px #0003;pointer-events:auto;cursor:default}
-.workflow-card.selected{border-color:#58a6ff;box-shadow:0 0 0 2px #58a6ff33,0 5px 18px #0003}
+.workflow-card{position:absolute;width:250px;height:150px;box-sizing:border-box;border:1px solid var(--theme-border,#30363d);border-radius:11px;background:var(--theme-surface,#161b22);box-shadow:var(--shadow-card);pointer-events:auto;cursor:default;transition:border-color var(--motion-fast) var(--ease-out),box-shadow var(--motion-fast) var(--ease-out)}
+.workflow-card:hover{border-color:var(--border-hover);box-shadow:var(--shadow-card-hover)}
+.workflow-card.selected{border-color:var(--theme-accent,#58a6ff);box-shadow:0 0 0 2px color-mix(in srgb,var(--theme-accent,#58a6ff) 25%,transparent),var(--shadow-card-hover)}
 .workflow-card.invalid{border-color:#f8514980}
 .workflow-card.status-running{border-top:3px solid #58a6ff}
 .workflow-card.status-done{border-top:3px solid #3fb950}
@@ -54,7 +56,8 @@
 .workflow-status.done,.workflow-status.completed{color:#3fb950;background:#3fb95014}
 .workflow-status.failed,.workflow-status.needs_attention{color:#f85149;background:#f8514914}
 .workflow-status.human_review,.workflow-status.needs_input,.workflow-status.paused,.workflow-status.interrupted{color:#d29922;background:#d2992214}
-.workflow-card .workflow-input-port,.workflow-card .workflow-output-port{position:absolute;top:65px;width:14px;height:14px;min-height:0;padding:0;border-radius:50%;border:2px solid #8b949e;background:var(--theme-background,#0d1117);z-index:2}
+.workflow-card .workflow-input-port,.workflow-card .workflow-output-port{position:absolute;top:65px;width:14px;height:14px;min-height:0;padding:0;border-radius:50%;border:2px solid #8b949e;background:var(--theme-background,#0d1117);z-index:2;transition:transform var(--motion-fast) var(--ease-spring),box-shadow var(--motion-fast) var(--ease-out),background-color var(--motion-fast) var(--ease-out)}
+.workflow-card .workflow-input-port:hover,.workflow-card .workflow-output-port:hover{transform:scale(1.25)}
 .workflow-card .workflow-input-port{left:-8px}
 .workflow-card .workflow-output-port{right:-8px;border-color:#58a6ff}
 .workflow-card .workflow-output-port.return{top:115px;border-color:#d29922}
@@ -104,8 +107,8 @@
 .workflow-review-controls>label:first-child{flex:1;min-width:240px}.workflow-review-controls select{max-width:220px}
 .workflow-human-results{display:flex;gap:7px;flex-wrap:wrap;padding:8px 16px}
 .workflow-human-results button{font-size:11px}
-.workflow-dialog{background:var(--theme-surface,#161b22);color:var(--theme-text,#e6edf3);border:1px solid var(--theme-border,#30363d);border-radius:12px;width:580px;max-width:calc(100vw - 32px);max-height:calc(100vh - 32px);padding:0;font-size:12px;box-shadow:0 24px 80px #0009}
-.workflow-dialog::backdrop{background:#0009}
+.workflow-dialog{background:var(--theme-surface,#161b22);color:var(--theme-text,#e6edf3);border:1px solid var(--theme-border,#30363d);border-radius:12px;width:580px;max-width:calc(100vw - 32px);max-height:calc(100vh - 32px);padding:0;font-size:12px;box-shadow:var(--shadow-dialog)}
+.workflow-dialog::backdrop{background:var(--backdrop-scrim);backdrop-filter:blur(4px)}
 .workflow-dialog h2{font-size:17px;font-weight:600}
 .workflow-dialog form{display:flex;flex-direction:column;gap:16px;padding:20px}
 .workflow-dialog>p,.workflow-dialog>.workflow-check,.workflow-publication-scope{margin:16px 20px;line-height:1.65}
@@ -130,7 +133,7 @@
 .workflow-list>button>strong{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
 .workflow-list>button>span{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:10px;color:var(--theme-muted)}
 .workflow-list .workflow-status{font-size:10px;padding:1px 4px;overflow:hidden;text-overflow:ellipsis}
-.workflow-pane-resizer{width:6px;flex:0 0 6px;cursor:col-resize;touch-action:none;position:relative;background:var(--theme-background)}
+.workflow-pane-resizer{width:6px;flex:0 0 6px;cursor:col-resize;touch-action:none;position:relative;background:var(--theme-background);transition:background-color var(--motion-fast) var(--ease-out)}
 .workflow-pane-resizer:hover,.workflow-pane-resizer:focus-visible{background:color-mix(in srgb,var(--theme-accent) 60%,transparent);outline:none}
 .workflow-sidebar-handle{display:flex;width:6px;flex:none}
 .workflow-layout.is-narrow .workflow-sidebar{position:absolute;inset:0 auto 0 0;z-index:20;box-shadow:8px 0 25px #0006}
@@ -162,7 +165,7 @@
 .workflow-list-search input{padding:7px 26px;font-size:11px}
 .workflow-list-search button{position:absolute;right:4px;border:0;padding:0;min-height:22px;width:20px;background:transparent}
 .workflow-sidebar .workflow-hidden-toggle{margin:8px;flex-shrink:0;font-size:11px;background:transparent;color:var(--theme-muted)}
-.workflow-context-menu{position:fixed;z-index:100;width:180px;padding:5px;border:1px solid var(--theme-border);border-radius:7px;background:var(--theme-surface);box-shadow:0 10px 30px #0006}
+.workflow-context-menu{position:fixed;z-index:100;width:180px;padding:5px;border:1px solid var(--theme-border);border-radius:9px;background:var(--theme-surface);box-shadow:var(--shadow-popover);animation:popover-in var(--motion-fast) var(--ease-out) both}
 .workflow-context-menu button{display:flex;width:100%;justify-content:flex-start;border:0;background:transparent;padding:8px}
 .workflow-context-menu button:focus{outline:none;background:color-mix(in srgb,var(--theme-accent) 12%,var(--theme-surface))}
 .workflow-hidden-notice{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 14px;background:var(--theme-surface);color:var(--theme-muted);font-size:11px;border-bottom:1px solid var(--theme-border)}

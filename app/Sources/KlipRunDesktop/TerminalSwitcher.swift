@@ -73,6 +73,7 @@ private struct TerminalSwitcherRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain).onHover { hovered = $0 }
+        .animation(.easeOut(duration: 0.13), value: hovered)
         .accessibilityIdentifier("terminal-switcher-row-\(terminal.id)")
         .accessibilityLabel("\(number). \(terminal.title)\(number <= 9 ? ", ⌘\(number)" : "")")
         .accessibilityAddTraits(selected ? .isSelected : [])

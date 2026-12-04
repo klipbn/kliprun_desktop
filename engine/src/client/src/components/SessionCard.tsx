@@ -90,10 +90,13 @@ export const SessionCard = memo(function SessionCard({ card, depth, selectedId, 
     <article
       data-testid={`card-${card.session_id}`}
       onClick={(event) => { event.stopPropagation(); if (!unresolved) onSelect(card.session_id); }}
-      className={`w-full text-left rounded-md border border-border ${
-        activeTerminal ? "bg-accent/10 ring-2 ring-accent shadow-[0_0_18px_rgba(88,166,255,0.28)]" :
-        selected ? "bg-background ring-2 ring-accent/70" : "bg-surface hover:bg-background"
-      } transition-colors p-2.5 flex flex-col gap-1 animate-fade-in cursor-pointer outline-none focus-visible:ring-1 focus-visible:ring-accent ${
+      className={`group w-full text-left rounded-lg border ${
+        activeTerminal
+          ? "border-accent/60 bg-accent/10 ring-2 ring-accent shadow-[0_0_20px_rgba(88,166,255,0.22)]"
+          : selected
+            ? "border-accent/55 bg-background ring-2 ring-accent/65 shadow-[var(--shadow-card)]"
+            : "border-border bg-surface shadow-[var(--shadow-card)] hover:border-accent/40 hover:bg-background hover:shadow-[var(--shadow-card-hover)]"
+      } transition-all duration-150 ease-out p-2.5 flex flex-col gap-1.5 animate-fade-in cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-accent ${
         depth > 0 ? "border-dashed" : ""
       }`}
     >
@@ -107,28 +110,28 @@ export const SessionCard = memo(function SessionCard({ card, depth, selectedId, 
             {card.title || "Untitled Session"}
           </button>
         </h3>
-        {activeTerminal && <span className="inline-flex items-center gap-1 rounded border border-accent/60 bg-accent/15 px-1.5 py-0.5 text-[10px] font-semibold text-accent shrink-0" data-testid="active-terminal-badge"><SquareTerminal className="w-3 h-3" />Terminal</span>}
+        {activeTerminal && <span className="inline-flex items-center gap-1 rounded-md border border-accent/60 bg-accent/15 px-1.5 py-0.5 text-[10px] font-semibold text-accent shrink-0" data-testid="active-terminal-badge"><SquareTerminal className="w-3 h-3" />Terminal</span>}
         <PriorityPicker title={card.title || "Untitled Session"} priority={priority ?? null}
           onChange={value => onPriorityChange(card.session_id, value)} />
-        <span className="text-xs text-text-secondary shrink-0">
+        <span className="text-[11px] tabular-nums text-text-secondary shrink-0">
           {formatRelativeTimeVerbose(card.last_event_at || null)}
         </span>
         <button type="button" aria-label={`Hide ${card.title || "Untitled Session"}`} title="Hide from Kanban and Office"
           onClick={event => { event.stopPropagation(); onHide(card.session_id); }}
-          className="shrink-0 rounded p-1 text-text-secondary hover:bg-white/10 hover:text-text-primary focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent">
+          className="shrink-0 rounded-md p-1 text-text-secondary opacity-55 transition-all duration-150 group-hover:opacity-100 hover:bg-white/10 hover:text-text-primary focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-accent">
           <EyeOff className="w-3.5 h-3.5" />
         </button>
       </div>
 
-      {card.orchestrator && <a className="pl-6 text-xs text-accent" href={'/orchestrator?task='+encodeURIComponent(card.orchestrator.taskId)}
+      {card.orchestrator && <a className="pl-6 text-xs text-accent hover:underline underline-offset-2 truncate" href={'/orchestrator?task='+encodeURIComponent(card.orchestrator.taskId)}
         onClick={e=>{e.stopPropagation();e.preventDefault();window.history.pushState(null,'',e.currentTarget.href);window.dispatchEvent(new PopStateEvent('popstate'));}}>
         Orchestrator · {card.orchestrator.stage[0].toUpperCase()+card.orchestrator.stage.slice(1)}</a>}
       <div className="flex items-center gap-1 pl-6 min-w-0 text-[11px] text-text-secondary" title={`Project: ${projectName}`} data-testid="card-project">
-        <Folder className="w-3 h-3 shrink-0" /><span className="truncate">{projectName}</span>
+        <Folder className="w-3 h-3 shrink-0 opacity-80" /><span className="truncate">{projectName}</span>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 pl-6 w-full min-w-0 text-xs">
-        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] border border-border text-text-secondary shrink-0" data-testid="card-source">
+      <div className="flex flex-wrap items-center gap-1.5 pl-6 w-full min-w-0 text-xs">
+        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] border border-border/90 bg-background/40 text-text-secondary shrink-0" data-testid="card-source">
           <HarnessIcon source={card.source} />
           {SESSION_SOURCE_NAMES[card.source]}
         </span>
@@ -142,7 +145,7 @@ export const SessionCard = memo(function SessionCard({ card, depth, selectedId, 
           {actionLine}
         </span>
         {card.agent && card.source === "opencode" && (
-          <span className="max-w-full truncate px-1.5 py-0.5 rounded text-[10px] bg-surface border border-border text-text-secondary shrink-0">
+          <span className="max-w-full truncate px-1.5 py-0.5 rounded-md text-[10px] bg-surface border border-border text-text-secondary shrink-0">
             {card.agent.name}
           </span>
         )}
@@ -154,7 +157,7 @@ export const SessionCard = memo(function SessionCard({ card, depth, selectedId, 
             rel="noreferrer"
             title={mr.url}
             onClick={(event) => event.stopPropagation()}
-            className="flex items-center gap-0.5 min-w-0 max-w-full px-1.5 py-0.5 rounded text-[10px] bg-accent/10 border border-accent/40 text-accent hover:bg-accent/20"
+            className="flex items-center gap-0.5 min-w-0 max-w-full px-1.5 py-0.5 rounded-md text-[10px] bg-accent/10 border border-accent/40 text-accent transition-colors duration-150 hover:bg-accent/20 hover:border-accent/65"
             data-testid="card-mr"
           >
             <GitMerge className="w-3 h-3 shrink-0" />
@@ -164,7 +167,7 @@ export const SessionCard = memo(function SessionCard({ card, depth, selectedId, 
       </div>
 
       {(durationMs !== null || (!context && card.tokens_total !== null) || card.branch || card.subagent_count > 0) && (
-        <div className="flex flex-wrap items-center gap-3 pl-6 text-[11px] text-text-secondary min-w-0">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pl-6 text-[11px] tabular-nums text-text-secondary min-w-0">
           {durationMs !== null && <span data-testid="card-duration">{formatDuration(durationMs)}</span>}
           {!context && card.tokens_total !== null && (
             <span title={`Context tokens (${card.model_ref ?? "unknown model"})`}>
@@ -217,13 +220,13 @@ export const SessionCard = memo(function SessionCard({ card, depth, selectedId, 
 
       {context && (
         <div className="pl-6 flex flex-col gap-1" data-testid="card-context" title={`${context.model}: ${formatTokens(context.used)} of ${formatTokens(context.limit)} context tokens`}>
-          <div className="h-1 rounded-full bg-border overflow-hidden">
+          <div className="h-1.5 rounded-full bg-border/80 overflow-hidden">
             <div
-              className={`h-full rounded-full transition-all ${barColor(context.percent)}`}
+              className={`h-full rounded-full transition-[width,background-color] duration-300 ease-out ${barColor(context.percent)}`}
               style={{ width: `${Math.max(2, context.percent)}%` }}
             />
           </div>
-          <div className="flex items-center justify-between text-[10px] text-text-secondary gap-2">
+          <div className="flex items-center justify-between text-[10px] tabular-nums text-text-secondary gap-2">
             <span className="truncate">
               <span className="text-white">{context.model}</span>
               <span className="mx-1">·</span>

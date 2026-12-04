@@ -4,6 +4,15 @@ Notable changes to KlipRun Desktop are recorded here. Versions use [Semantic Ver
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-04
+
+### Changed
+
+- First stable 1.0.0 release graduating KlipRun Desktop out of beta.
+- Unified design tokens, motion curves, hover states, and elevation across all six themes (Midnight, Ember, Dusk, Graphite, Daybreak, and Paper), with reduced-motion support.
+- Refined web UI across Kanban, Details, Status Bar, Sessions, Office, Statistics, Usage, Files/Git, Workflow, and Orchestrator: smooth hover and press feedback, animated popovers, modals, and drawers, subtle custom scrollbars, tabular numerals, and safer text wrapping (`overflow-wrap: anywhere`) for long titles and responses.
+- Polished native macOS SwiftUI chrome: smooth hover transitions on terminal tabs and toolbar controls, tactile press states on settings buttons, spring-animated toggles, and hover highlights in Settings, Terminal Switcher, and notifications.
+
 ## [0.0.48] - 2026-12-04
 
 ### Changed

@@ -191,11 +191,7 @@ struct ContentView: View {
         let selected = store.selectedTerminalID == terminal.id
         return TerminalTabLabel(terminal: terminal, pinned: store.pinnedTerminalIDs.contains(terminal.id),
                                 onClose: { store.closeTerminal(terminal.id) })
-        .background(selected ? Color.primary.opacity(0.10) : Color.primary.opacity(0.03), in: RoundedRectangle(cornerRadius: 5))
-        .overlay(alignment: .top) {
-            if selected { RoundedRectangle(cornerRadius: 1).fill(Color.accentColor.opacity(0.8)).frame(height: 2).padding(.horizontal, 5).allowsHitTesting(false) }
-        }
-        .overlay(RoundedRectangle(cornerRadius: 5).stroke(dropTargetID == terminal.id ? Color.accentColor : .clear, lineWidth: 2))
+        .modifier(TerminalTabChrome(selected: selected, isDropTarget: dropTargetID == terminal.id))
         .background(TerminalTabMiddleClick { store.closeTerminal(terminal.id) })
         .contentShape(Rectangle())
         .onTapGesture { store.selectTerminalTab(terminal.id) }
@@ -222,5 +218,33 @@ struct ContentView: View {
             Divider()
             Button("Close") { store.closeTerminal(terminal.id) }
         }
+    }
+}
+
+private struct TerminalTabChrome: ViewModifier {
+    let selected: Bool
+    let isDropTarget: Bool
+    @State private var hovered = false
+
+    func body(content: Content) -> some View {
+        content
+            .background(
+                selected ? Color.primary.opacity(0.11) : (hovered ? Color.primary.opacity(0.07) : Color.primary.opacity(0.025)),
+                in: RoundedRectangle(cornerRadius: 6)
+            )
+            .overlay(alignment: .top) {
+                RoundedRectangle(cornerRadius: 1)
+                    .fill(SettingsStyle.accent.opacity(selected ? 0.9 : 0))
+                    .frame(height: 2)
+                    .padding(.horizontal, 6)
+                    .allowsHitTesting(false)
+            }
+            .overlay(
+                RoundedRectangle(cornerRadius: 6)
+                    .stroke(isDropTarget ? SettingsStyle.accent : (hovered && !selected ? SettingsStyle.border.opacity(0.8) : .clear), lineWidth: isDropTarget ? 2 : 1)
+            )
+            .onHover { hovered = $0 }
+            .animation(.easeOut(duration: 0.13), value: hovered)
+            .animation(.easeOut(duration: 0.15), value: selected)
     }
 }
