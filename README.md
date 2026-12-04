@@ -5,7 +5,7 @@ A macOS app for running and watching AI coding agents — **OpenCode**, **Codex*
 - **Kanban** — every agent session as a card: running, needs attention, idle.
 - **Embedded terminals** — start agents in tabs; click a card to jump to its terminal.
 - **Office** — the same sessions as characters in a pixel-art office.
-- **Orchestrator** — plan, implement, and review tasks in interactive agent sessions.
+- **Orchestrator** — plan, implement, and review tasks in interactive agent sessions, with an agent, model, and reasoning effort for each stage.
 - **Files** — browse and edit folders, review Git diffs, inspect history, and commit.
 - **Sessions, Usage, Statistics** — searchable history, provider limits, and token usage.
 
@@ -31,7 +31,7 @@ A macOS app for running and watching AI coding agents — **OpenCode**, **Codex*
 
 Requires an **Apple Silicon Mac with macOS 13 or later**.
 
-1. Download `KlipRun-1.0.0-macos-arm64.zip` from the [latest release](https://github.com/klipbn/kliprun_desktop/releases/latest).
+1. Download `KlipRun-1.0.1-macos-arm64.zip` from the [latest release](https://github.com/klipbn/kliprun_desktop/releases/latest).
 2. Unzip it and move `KlipRun.app` to **Applications**.
 3. Open the app. If macOS blocks it, go to **System Settings → Privacy & Security → Open Anyway** (the build is signed locally, not notarized).
 

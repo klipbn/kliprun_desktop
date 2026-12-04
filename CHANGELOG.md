@@ -4,6 +4,22 @@ Notable changes to KlipRun Desktop are recorded here. Versions use [Semantic Ver
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-04
+
+### Added
+
+- Orchestrator stages and Supervisor take a reasoning effort for Claude Code, Codex, and OpenCode. Codex lists the levels its model catalog supports, and OpenCode applies the effort as the model variant. Antigravity keeps the effort in its model ID.
+
+### Changed
+
+- New Orchestrator tasks start without a working folder. The form used to preselect the folder of the most recent session, which could belong to a different task, and it now notes that stage files are saved to `.kliprun/tasks/` in the chosen folder.
+- Model menus in task setup line up with their field, and Antigravity models list each family's variants from low to high effort.
+
+### Fixed
+
+- Orchestrator starts promptly in large repositories. File-change checks reuse Git's index cache, so Git no longer rehashes every tracked file and reruns clean filters such as nbstripout. In one 3 GB repository with 332 notebooks a check took 80 seconds and hit the 60-second limit ("Git timed out"). It now takes under half a second.
+- If Git still fails, Plan and Review continue without the file-change check and record a warning. Implementation still requires a Git snapshot.
+
 ## [1.0.0] - 2026-12-04
 
 ### Changed
@@ -707,6 +723,7 @@ First public macOS release.
 [0.0.28]: https://github.com/klipbn/kliprun_desktop/releases/tag/v0.0.28
 [0.0.29]: https://github.com/klipbn/kliprun_desktop/releases/tag/v0.0.29
 [0.0.30]: https://github.com/klipbn/kliprun_desktop/releases/tag/v0.0.30
-[Unreleased]: https://github.com/klipbn/kliprun_desktop/compare/v0.0.46...main
+[Unreleased]: https://github.com/klipbn/kliprun_desktop/compare/v1.0.1...main
+[1.0.1]: https://github.com/klipbn/kliprun_desktop/compare/v1.0.0...v1.0.1
 [0.0.46]: https://github.com/klipbn/kliprun_desktop/releases/tag/v0.0.46
 [0.0.31]: https://github.com/klipbn/kliprun_desktop/compare/v0.0.30...v0.0.31
