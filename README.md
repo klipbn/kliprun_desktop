@@ -83,6 +83,8 @@ To update, use **Check for Updates** in the app, or quit KlipRun and replace `Kl
 
 Requires Swift 6 (Xcode or Command Line Tools) and [Bun 1.4+](https://bun.sh/).
 
+The build and test scripts use the SDK for your macOS version. If its SwiftUI needs a compiler plugin that your toolchain lacks, they fall back to the newest installed SDK that works and say so. This happens with Command Line Tools 27.2, whose SDK needs a plugin that only Xcode includes. To choose an SDK yourself, set `KLIPRUN_MACOS_SDK` to its path.
+
 ```sh
 git clone https://github.com/klipbn/kliprun_desktop.git
 cd kliprun_desktop
