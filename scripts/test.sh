@@ -1,10 +1,8 @@
 #!/bin/zsh
 set -euo pipefail
 project_dir="${0:A:h:h}"
-sdk_path="$(xcrun --sdk macosx --show-sdk-path)"
-host_sdk="${sdk_path:h}/MacOSX$(sw_vers -productVersion | cut -d. -f1).sdk"
-if [[ -d "$host_sdk" ]]; then sdk_path="$(cd "$host_sdk" && pwd -P)"; fi
-sdk_path="${KLIPRUN_MACOS_SDK:-$sdk_path}"
+source "$project_dir/scripts/macos-sdk.zsh"
+sdk_path="$(kliprun_macos_sdk)"
 export SDKROOT="$sdk_path"
 swift_bin="$(xcrun --find swift)"
 testing_plugin="${swift_bin:h:h}/lib/swift/host/plugins/testing/libTestingMacros.dylib"

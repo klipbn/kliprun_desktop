@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import Markdown from "react-markdown";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
+import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
   AlertCircle,
@@ -37,6 +37,19 @@ const TABS: { key: TabKey; label: string; icon: typeof MessageSquare }[] = [
   { key: "kanban", label: "Kanban", icon: History },
 ];
 
+const MARKDOWN_PLUGINS = [remarkGfm];
+// Stable renderers: new functions on each render would remount every link and table.
+const MARKDOWN_COMPONENTS: Components = {
+  a: ({ children, href }) => <a href={href} target="_blank" rel="noreferrer">{children}</a>,
+  img: ({ alt }) => <span>{alt}</span>,
+  table: ({ children }) => <div className="overflow-x-auto"><table>{children}</table></div>,
+};
+
+/** Parsing is the costly part of the panel; skip it while a reply's text is unchanged. */
+const AgentMarkdown = memo(function AgentMarkdown({ text }: { text: string }) {
+  return <Markdown remarkPlugins={MARKDOWN_PLUGINS} skipHtml components={MARKDOWN_COMPONENTS}>{text}</Markdown>;
+});
+
 export function AgentTextView({ messages }: { messages: DetailMessage[] }) {
   const replies = messages.filter((message) => message.role === "assistant" && message.text.trim());
   if (!replies.length) return <p className="text-sm text-text-secondary p-4">No agent text yet.</p>;
@@ -51,11 +64,7 @@ export function AgentTextView({ messages }: { messages: DetailMessage[] }) {
           className="block text-[11px] text-text-secondary">
           {Date.now() - date.getTime() < 12 * 60 * 60 * 1000 ? formatRelativeTimeVerbose(timestamp) : exactTime}
         </time>}
-        <Markdown remarkPlugins={[remarkGfm]} skipHtml components={{
-          a: ({ children, href }) => <a href={href} target="_blank" rel="noreferrer">{children}</a>,
-          img: ({ alt }) => <span>{alt}</span>,
-          table: ({ children }) => <div className="overflow-x-auto"><table>{children}</table></div>,
-        }}>{message.text}</Markdown>
+        <AgentMarkdown text={message.text} />
       </article>;
     })}
   </div>;

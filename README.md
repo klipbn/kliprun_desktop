@@ -65,7 +65,7 @@ The app needs to be running to open terminal tabs. For unattended stages, config
 
 Requires an **Apple Silicon Mac with macOS 13 or later**.
 
-1. Download `KlipRun-0.0.47-macos-arm64.zip` from the [latest release](https://github.com/klipbn/kliprun_desktop/releases/latest).
+1. Download `KlipRun-0.0.48-macos-arm64.zip` from the [latest release](https://github.com/klipbn/kliprun_desktop/releases/latest).
 2. Unzip it and move `KlipRun.app` to **Applications**.
 3. Open the app. If macOS blocks it, go to **System Settings → Privacy & Security → Open Anyway** (the build is signed locally, not notarized).
 
@@ -82,6 +82,8 @@ To update, use **Check for Updates** in the app, or quit KlipRun and replace `Kl
 ## Build from source
 
 Requires Swift 6 (Xcode or Command Line Tools) and [Bun 1.4+](https://bun.sh/).
+
+The build and test scripts use the SDK for your macOS version. If its SwiftUI needs a compiler plugin that your toolchain lacks, they fall back to the newest installed SDK that works and say so. This happens with Command Line Tools 27.2, whose SDK needs a plugin that only Xcode includes. To choose an SDK yourself, set `KLIPRUN_MACOS_SDK` to its path.
 
 ```sh
 git clone https://github.com/klipbn/kliprun_desktop.git
