@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
-import { mkdtemp, realpath, rm, stat } from 'node:fs/promises';
+import { copyFile, mkdtemp, realpath, rm, stat, utimes } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, isAbsolute, relative } from 'node:path';
 import { gitAction, gitRoot, gitStatus } from '../git';
-import { runGit } from '../gitProcess';
+import { GitError, runGit } from '../gitProcess';
 import { publicationCommitMessage } from '@shared/workflow';
 import type { PublicationNode, ReviewedState, StepResult, WorkflowDefinition, WorkflowRun, WorkspaceState } from '@shared/workflow';
 
@@ -53,12 +53,33 @@ export async function inspectWorkspace(run: WorkflowRun): Promise<ReviewedState 
   return { head: status.head, tree, fingerprint: createHash('sha256').update(`${status.head}\n${tree}`).digest('hex'), paths: [...new Set(status.files.flatMap(f => f.originalPath ? [f.originalPath, f.path] : [f.path]))] };
 }
 
+/** Copies the repository index with its timestamp, so Git keeps trusting its cached file stats. */
+async function copyIndex(root: string, target: string) {
+  const path = await runGit(root, ['rev-parse', '--path-format=absolute', '--git-path', 'index'], { allowFailure: true });
+  if (path.code) return false;
+  try {
+    const source = path.out.trimEnd(), info = await stat(source);
+    await copyFile(source, target);
+    await utimes(target, info.atime, info.mtime);
+    return true;
+  } catch { return false; }
+}
 export async function snapshotTree(root: string, head: string) {
   const folder = await mkdtemp(join(tmpdir(), 'kliprun-workflow-index-')), indexFile = join(folder, 'index');
-  try {
-    if (head) await runGit(root, ['read-tree', head], { indexFile });
-    await runGit(root, ['add', '--all', '--', '.'], { indexFile, timeout: 60_000 });
+  const capture = async () => {
+    await runGit(root, ['add', '--all', '--', '.'], { indexFile, timeout: 180_000 });
     return (await runGit(root, ['write-tree'], { indexFile })).out.trim();
+  };
+  try {
+    // A fresh index has no stat cache, so Git would rehash every tracked file and run clean filters such as nbstripout.
+    if (await copyIndex(root, indexFile)) {
+      try { return await capture(); } catch (error) {
+        if (error instanceof GitError && error.status === 504) throw error;
+        await rm(indexFile, { force: true });
+      }
+    }
+    if (head) await runGit(root, ['read-tree', head], { indexFile });
+    return await capture();
   } finally { await rm(folder, { recursive: true, force: true }); }
 }
 

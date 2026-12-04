@@ -20,12 +20,12 @@ async (page, base, gallery) => {
       await card.waitFor();
       if ((await page.locator('.orch-column').count()) !== 5) throw Error('Five stage columns expected.');
       await page.screenshot({ path: '/private/tmp/orchestrator-' + width + '-' + theme + '.png' });
-      if (gallery && width === 1440 && theme === 'graphite') await page.screenshot({ path: gallery + '/orchestrator.png' });
+      if (gallery && width === 1440 && theme === 'graphite') await page.screenshot({ path: gallery + '/orchestrator.png', animations: 'disabled' });
       await card.click();
       await page.getByRole('button', { name: 'Files', exact: true }).last().click();
       await page.getByRole('heading', { name: 'Keyboard navigation', exact: true }).waitFor();
       if (gallery && width === 1440 && theme === 'graphite')
-        await page.screenshot({ path: gallery + '/orchestrator-details.png' });
+        await page.screenshot({ path: gallery + '/orchestrator-details.png', animations: 'disabled' });
       await page.getByRole('navigation', { name: 'Task details' }).getByRole('button', { name: 'Settings' }).click();
       const planModel = page.getByRole('button', { name: 'Plan model', exact: true });
       if (!(await planModel.isDisabled()) || (await planModel.innerText()).trim() !== 'demo-plan')
@@ -39,6 +39,15 @@ async (page, base, gallery) => {
       await page.getByLabel('Title', { exact: true }).fill(sample.title);
       await page.getByLabel('Description',{exact:true}).fill(sample.description);
       const dialog = page.getByRole('dialog', { name: 'New task' });
+      const folder = dialog.getByRole('button', { name: 'Working folder', exact: true });
+      if ((await folder.innerText()).trim() !== 'Select a folder') throw Error('Working folder must not be preselected');
+      await folder.click();
+      await page
+        .getByRole('listbox', { name: 'Working folder choices' })
+        .getByRole('option')
+        .filter({ hasNotText: 'Select a folder' })
+        .first()
+        .click();
       const agent = dialog.getByLabel('Implementation agent', { exact: true });
       const model = dialog.getByRole('button', { name: 'Implementation model', exact: true });
       for (const source of ['claude', 'antigravity', 'opencode', 'codex']) await agent.selectOption(source);
@@ -48,7 +57,7 @@ async (page, base, gallery) => {
       const current = dialog.getByRole('option', { name: 'demo-code', exact: true, selected: true });
       await current.waitFor();
       if (width === 1440 && theme === 'graphite')
-        await page.screenshot({ path: (gallery || '/private/tmp') + '/orchestrator-new-task.png' });
+        await page.screenshot({ path: (gallery || '/private/tmp') + '/orchestrator-new-task.png', animations: 'disabled' });
       if (
         await current.evaluate(
           (el) =>
@@ -67,6 +76,8 @@ async (page, base, gallery) => {
       await page.keyboard.press('Enter');
       if ((await model.innerText()).trim() !== custom || (await model.evaluate((el) => el.scrollWidth > el.clientWidth + 1)))
         throw Error('Chosen ID is clipped');
+      await dialog.getByLabel('Implementation effort', { exact: true }).selectOption('high');
+      if (await dialog.getByLabel('Plan effort', { exact: true }).isDisabled()) throw Error('Claude effort is unavailable');
       await dialog.getByRole('switch', { name: 'Enable Supervisor' }).check();
       await dialog.getByRole('button', { name: 'Supervisor model' }).click();
       await dialog.getByRole('option', { name: 'demo-code', exact: true }).click();
@@ -94,6 +105,8 @@ async (page, base, gallery) => {
         if (starts !== Number(start)) throw Error('Incorrect start action');
         if (
           saved.stages.implementation.model !== custom ||
+          saved.stages.implementation.effort !== 'high' ||
+          !saved.directory ||
           saved.stages.review.enabled ||
           saved.supervisor.model !== 'demo-code'
         )

@@ -2,9 +2,10 @@ import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { AgentProtocol, agentArguments, type AgentSettingsMap } from '../workflow/agents';
 import { command } from '../workflow/process';
+import { openCodeModel } from '@shared/orchestrator';
 import type { OrchestratorTask, StageAttempt, SupervisorConfig, SupervisorStatus, TaskRun } from '@shared/orchestrator';
 import { TaskFolder, atomicFile } from './taskFolder';
-import { configuredCLI } from './launcher';
+import { configuredCLI, effortArguments } from './launcher';
 import { diffTrees, snapshot } from './snapshots';
 import { runGit } from '../gitProcess';
 
@@ -176,7 +177,16 @@ export async function checkSupervisor(
       if (typeof session.id !== 'string' || !/^ses_[a-zA-Z0-9_-]+$/.test(session.id))
         throw Error('OpenCode did not create the supervisor session.');
       const output = await command(
-        [cli, 'run', '--session', session.id, '--agent', 'plan', ...(model ? ['--model', model] : []), instruction],
+        [
+          cli,
+          'run',
+          '--session',
+          session.id,
+          '--agent',
+          'plan',
+          ...(model ? ['--model', openCodeModel(model, cfg.effort)] : []),
+          instruction,
+        ],
         { cwd: dir, timeout: 300000, signal },
       );
       return { text: output.replace(/\x1b\[[0-9;]*m/g, '').trim(), sessionId: 'opencode2:' + session.id };
@@ -184,6 +194,7 @@ export async function checkSupervisor(
     const cli = agentArguments(cfg.agent, cfg.model, { ...config, arguments: [] })[0];
     const args = [
       cli,
+      ...effortArguments(cfg.agent, cfg.effort, []).extra,
       ...(cfg.agent === 'claude'
         ? ['-p', '--output-format', 'stream-json', '--verbose', '--permission-mode', 'plan']
         : ['exec', '--json', '--sandbox', 'read-only', '--skip-git-repo-check']),

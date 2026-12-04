@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, Code2, FileText, FolderOpen, ListChecks, Play, ShieldCheck } from 'lucide-react';
 import {
+  DEFAULT_EFFORTS,
+  EFFORT_AGENTS,
   ORCHESTRATOR_AGENTS,
   STAGES,
   agentNames,
@@ -24,8 +26,17 @@ type Props = {
   save: (input: TaskInput, start: boolean, revision?: number) => Promise<void>;
   cancel: () => void;
 };
-type AgentModel = { agent: OrchestratorAgent; model: string };
-type Catalog = Partial<Record<OrchestratorAgent, string[]>>;
+type AgentModel = { agent: OrchestratorAgent; model: string; effort?: string };
+type Catalog = Partial<Record<OrchestratorAgent, string[]>> & {
+  efforts?: Partial<Record<OrchestratorAgent, Record<string, string[]>>>;
+};
+const effortLabel = (level: string) => (level === 'xhigh' ? 'Extra high' : level[0].toUpperCase() + level.slice(1));
+/** Levels for the chosen model; the agent default model may be any catalog entry. */
+function effortLevels(catalog: Catalog, agent: OrchestratorAgent, model: string) {
+  const known = catalog.efforts?.[agent] ?? {};
+  const levels = model ? known[model] : [...new Set(Object.values(known).flat())];
+  return levels?.length ? levels : (DEFAULT_EFFORTS[agent] ?? []);
+}
 const stageIcons = { plan: FileText, implementation: Code2, review: ListChecks };
 
 function AgentFields({
@@ -44,8 +55,19 @@ function AgentFields({
   change: (patch: Partial<AgentModel>) => void;
 }) {
   const choices = (catalog[config.agent] ?? []).map((id) => ({ value: id, label: id }));
+  const effort = config.effort ?? '',
+    hasEffort = EFFORT_AGENTS.includes(config.agent),
+    levels = effortLevels(catalog, config.agent, config.model),
+    needsModel = config.agent === 'opencode' && !config.model;
+  const chooseModel = (model: string) =>
+    change({
+      model,
+      ...(effort && ((config.agent === 'opencode' && !model) || !effortLevels(catalog, config.agent, model).includes(effort))
+        ? { effort: '' }
+        : {}),
+    });
   return (
-    <div className="orch-agent-fields">
+    <div className={'orch-agent-fields' + (hasEffort ? ' has-effort' : '')}>
       <label className="orch-field">
         Agent
         <span className="orch-agent-select">
@@ -54,7 +76,7 @@ function AgentFields({
             aria-label={name + ' agent'}
             value={config.agent}
             disabled={locked}
-            onChange={(e) => change({ agent: e.target.value as OrchestratorAgent, model: '' })}
+            onChange={(e) => change({ agent: e.target.value as OrchestratorAgent, model: '', effort: '' })}
           >
             {ORCHESTRATOR_AGENTS.map((a) => (
               <option key={a} value={a}>
@@ -74,9 +96,30 @@ function AgentFields({
           allowCustom
           options={[{ value: '', label: agentNames[config.agent] + ' default' }, ...choices]}
           statusText={status}
-          onChange={(model) => change({ model })}
+          onChange={chooseModel}
         />
       </div>
+      {hasEffort && (
+        <label className="orch-field">
+          Effort
+          <span className="orch-effort-select" title={needsModel ? 'Choose an OpenCode model first' : undefined}>
+            <select
+              aria-label={name + ' effort'}
+              value={effort}
+              disabled={locked || needsModel}
+              onChange={(e) => change({ effort: e.target.value })}
+            >
+              <option value="">Default</option>
+              {[...new Set([...levels, ...(effort ? [effort] : [])])].map((level) => (
+                <option key={level} value={level}>
+                  {effortLabel(level)}
+                </option>
+              ))}
+            </select>
+            <ChevronDown aria-hidden="true" size={14} />
+          </span>
+        </label>
+      )}
     </div>
   );
 }
@@ -110,7 +153,8 @@ function EnableSwitch({
 export function TaskForm({ task, defaults, directories, save, cancel }: Props) {
   const [v, set] = useState<TaskInput>(() =>
     structuredClone(
-      task ?? { ...(defaults ?? defaultSettings()), title: '', description: '', directory: directories[0] ?? '' },
+      // No default folder: the first recent session folder may belong to another task.
+      task ?? { ...(defaults ?? defaultSettings()), title: '', description: '', directory: '' },
     ),
   );
   const [models, setModels] = useState<Catalog>({});
@@ -238,6 +282,7 @@ export function TaskForm({ task, defaults, directories, save, cancel }: Props) {
                   <FolderOpen size={16} />
                 </button>
               </div>
+              <small className="orch-hint">Stage files are saved to .kliprun/tasks/ in this folder.</small>
             </div>
           </section>
           <section className="orch-pipeline" aria-label="Pipeline stages">

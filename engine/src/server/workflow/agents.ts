@@ -222,7 +222,8 @@ export function createAgentAdapter(stateDirectory: string, visible?: VisibleAgen
   };
 }
 
-export async function availableCodexModels(configuredModel: string): Promise<string[]> {
+type CodexCatalogEntry = { slug?: unknown; visibility?: unknown; supported_reasoning_levels?: unknown };
+async function codexCatalog(): Promise<CodexCatalogEntry[]> {
   const home = process.env.CODEX_HOME ?? join(homedir(), '.codex');
   const paths = new Set<string>();
   try {
@@ -231,20 +232,30 @@ export async function availableCodexModels(configuredModel: string): Promise<str
     if (typeof path === 'string' && path.trim()) paths.add(resolve(home, path.replace(/^~\//, homedir() + '/')));
   } catch { /* Codex can run without a user config. */ }
   paths.add(join(home, 'models_cache.json'));
-  const models = new Set(configuredModel ? [configuredModel] : []);
   for (const path of paths) {
     try {
       const catalog = JSON.parse(await readFile(path, 'utf8'));
-      if (!Array.isArray(catalog?.models)) continue;
-      for (const entry of catalog.models) {
-        if (typeof entry?.slug === 'string' && entry.slug.trim() && entry.visibility !== 'hide' && entry.visibility !== 'hidden') {
-          models.add(entry.slug);
-        }
-      }
-      break;
+      if (Array.isArray(catalog?.models)) return catalog.models.filter((entry: CodexCatalogEntry) =>
+        typeof entry?.slug === 'string' && entry.slug.trim() && entry.visibility !== 'hide' && entry.visibility !== 'hidden');
     } catch { /* Try the default cache when the configured catalog is unavailable. */ }
   }
+  return [];
+}
+export async function availableCodexModels(configuredModel: string): Promise<string[]> {
+  const models = new Set(configuredModel ? [configuredModel] : []);
+  for (const entry of await codexCatalog()) models.add(entry.slug as string);
   return [...models];
+}
+/** Reasoning levels per Codex model, as listed in its catalog. */
+export async function codexReasoningLevels(): Promise<Record<string, string[]>> {
+  const levels: Record<string, string[]> = {};
+  for (const entry of await codexCatalog()) {
+    const list = Array.isArray(entry.supported_reasoning_levels) ? entry.supported_reasoning_levels : [];
+    const names = list.map(level => typeof level === 'string' ? level : (level as { effort?: unknown })?.effort)
+      .filter((level): level is string => typeof level === 'string' && /^[a-z][a-z0-9_-]{0,31}$/i.test(level));
+    if (names.length) levels[entry.slug as string] = names;
+  }
+  return levels;
 }
 
 export async function availableModels(settings: AgentSettingsMap, includeOpenCode = true): Promise<Record<WorkflowAgent, string[]>> {

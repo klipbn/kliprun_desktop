@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from 'bun:test';
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { defaultSettings } from '@shared/orchestrator';
@@ -466,3 +466,65 @@ for (const agent of ['opencode', 'antigravity'] as const)
     await runner.tick();
     expect(runner.get(t.id).run!.status).toBe('completed');
   });
+
+test('stage effort replaces the agent setting in Claude, Codex and OpenCode launches', async () => {
+  const { dir, store } = setup();
+  const settings = parseAgentSettings({
+    claude: { cliPath: '/usr/bin/true', model: '', arguments: ['--effort', 'low'] },
+    codex: { cliPath: '/usr/bin/true', model: '', arguments: ['-c', 'model_reasoning_effort="low"'] },
+    opencode: { cliPath: '/usr/bin/true', model: '', arguments: [] },
+  });
+  const runner = new OrchestratorRunner(store, dir, () => settings, dir);
+  const cases = [
+    ['claude', 'opus', 'max'],
+    ['codex', 'gpt-6.2-astra', 'xhigh'],
+    ['opencode', 'openai/gpt-6-astra#low', 'high'],
+  ] as const;
+  for (const [agent, model, effort] of cases) {
+    const config = defaultSettings(),
+      project = mkdtempSync(join(dir, agent + '-'));
+    config.stages.plan.enabled = false;
+    config.stages.review.enabled = false;
+    Object.assign(config.stages.implementation, { agent, model, effort });
+    const t = await runner.save({ ...config, title: agent, description: 'Effort', directory: project });
+    const a = (await runner.action(t.id, 'start', { runId: null }))!.run!.attempts[0];
+    expect(a.effort).toBe(effort);
+    expect(runner.readFile(t.id, 'TASK.md').text).toContain(model + ' · ' + effort + ' effort');
+    const argv = runner.launch(a.launchId).argv;
+    if (agent === 'claude') {
+      expect(argv.filter((v) => v === '--effort')).toHaveLength(1);
+      expect(argv[argv.indexOf('--effort') + 1]).toBe('max');
+    } else if (agent === 'codex') {
+      expect(argv).toContain('model_reasoning_effort="xhigh"');
+      expect(argv).not.toContain('model_reasoning_effort="low"');
+    } else expect(readFileSync(argv[0], 'utf8')).toContain('"model":{"providerID":"openai","id":"gpt-6-astra","variant":"high"}');
+  }
+  const invalid = defaultSettings();
+  invalid.stages.plan = { ...invalid.stages.plan, agent: 'antigravity', effort: 'high' };
+  invalid.stages.implementation = { ...invalid.stages.implementation, agent: 'opencode', effort: 'high' };
+  await expect(runner.save({ ...invalid, title: 'Invalid', description: 'Effort', directory: dir })).rejects.toThrow(
+    /Invalid plan settings[\s\S]*Choose an OpenCode model to set its effort/,
+  );
+});
+
+test('a failing Git snapshot skips the Plan file check but still blocks Implementation', async () => {
+  const { dir, runner } = setup(),
+    git = async (...args: string[]) => (await import('../gitProcess')).runGit(dir, args);
+  await git('init', '-q');
+  await git('config', 'filter.broken.clean', 'false');
+  await git('config', 'filter.broken.required', 'true');
+  writeFileSync(join(dir, '.gitattributes'), '*.dat filter=broken\n');
+  writeFileSync(join(dir, 'data.dat'), 'unreadable');
+  const t = await runner.save({ ...defaultSettings(), title: 'Broken Git', description: 'Plan it', directory: dir });
+  const run = (await runner.action(t.id, 'start', { runId: null }))!.run!,
+    plan = run.attempts[0];
+  expect(plan.status).toBe('launching');
+  expect(plan.readCheckSkipped).toBe(true);
+  expect(plan.warnings[0]).toStartWith('Project file check skipped:');
+  await runner.visible('claim', { launchId: plan.launchId, pid: process.pid });
+  writeFileSync(join(dir, '.kliprun/tasks', t.slug, 'PLAN.md'), '---\nkliprun: plan\nstatus: done\n---\nPlan');
+  await runner.action(t.id, 'finish-stage', { runId: run.id });
+  expect(runner.get(t.id).run!.wait?.reason).toBe('gate');
+  await runner.action(t.id, 'approve', { runId: run.id });
+  expect(runner.get(t.id).run!.wait?.reason).toBe('launch_failed');
+});
