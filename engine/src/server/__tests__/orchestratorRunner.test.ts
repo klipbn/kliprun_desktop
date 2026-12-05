@@ -21,7 +21,7 @@ function setup() {
     `#!/usr/bin/env bun
 const fs = require('node:fs'), args = process.argv.slice(2);
 const prompt = fs.readFileSync(args.at(-1).match(/Read (.*?\\.md) and/)[1], 'utf8');
-const output = prompt.match(/Write (\\.kliprun\\/tasks\\/[^\\s]+?\\.md):/)[1];
+const output = prompt.match(/Write ([^\\s]+?\\.md):/)[1];
 const file = output.split('/').at(-1), stage = file.split(/[.-]/)[0].toLowerCase(), round = +(file.match(/-(\\d+)/)||[])[1] || 1;
 const hook = JSON.parse(args.find(a => a.startsWith('notify=')).slice(7))[0];
 const verdict = stage==='review' ? (round===1?'changes_requested':'approved') : null;
@@ -116,14 +116,17 @@ test('manual completion, partial-file restart, queue release and reopen preserve
     settings = defaultSettings();
   settings.stages.plan.enabled = false;
   settings.stages.review.enabled = false;
+  const { mkdirSync } = await import('node:fs');
+  const otherDir = join(dir, 'second');
+  mkdirSync(otherDir);
   const task = await runner.save({ ...settings, title: 'First', description: 'one', directory: dir });
-  const other = await runner.save({ ...settings, title: 'Second', description: 'two', directory: dir });
+  const other = await runner.save({ ...settings, title: 'Second', description: 'two', directory: otherDir });
   const start = async (id: string) => (await runner.action(id, 'start', { runId: null }))!.run!;
   const r = await start(task.id);
   await start(other.id);
   expect(runner.get(other.id).run!.status).toBe('queued');
   const a = r.attempts[0],
-    path = join(dir, '.kliprun', 'tasks', task.slug, a.outputFile);
+    path = join(dir, a.outputFile);
   writeFileSync(path, 'partial');
   await runner.action(task.id, 'restart-stage', { runId: r.id });
   expect(runner.files(task.id).some((f) => f.startsWith('history/IMPLEMENTATION-1-'))).toBe(true);
@@ -162,7 +165,7 @@ test('post-restart hook after a question completes the original attempt, and gat
   signal();
   await runner.tick();
   expect(runner.get(t.id).run!.wait?.reason).toBe('agent_waiting');
-  const path = join(dir, '.kliprun', 'tasks', t.slug, 'PLAN.md');
+  const path = join(dir, 'PLAN.md');
   writeFileSync(path, '---\nkliprun: plan\nstatus: needs_input\n---\nQuestion?');
   signal();
   await runner.tick();
@@ -206,7 +209,7 @@ test('review limit, manual return, completed-session input and release of a Work
   const complete = async (verdict?: 'approved' | 'changes_requested') => {
     const a = runner.get(t.id).run!.attempts.at(-1)!;
     await runner.visible('claim', { launchId: a.launchId, pid: process.pid });
-    writeFileSync(join(dir, '.kliprun', 'tasks', t.slug, a.outputFile), 'R-1 [blocking] app:1 — update');
+    writeFileSync(join(dir, a.outputFile), 'R-1 [blocking] app:1 — update');
     await action('finish-stage', verdict ? { verdict } : {});
   };
   await runner.status(true);
@@ -256,7 +259,7 @@ test('Git stage checks flag plan edits, capture a dirty baseline diff and detect
   const claim = async () => {
     const a = runner.get(t.id).run!.attempts.at(-1)!;
     await runner.visible('claim', { launchId: a.launchId, pid: process.pid });
-    writeFileSync(join(dir, '.kliprun', 'tasks', t.slug, a.outputFile), 'result');
+    writeFileSync(join(dir, a.outputFile), 'result');
   };
   await claim();
   writeFileSync(join(dir, 'dirty'), 'existing');
@@ -330,12 +333,11 @@ test('a reopened draft moved to a new project never adopts or deletes another ta
   await runner.action(first.id, 'stop', { runId: run.id });
   const { mkdirSync, readFileSync } = await import('node:fs');
   const newProject = join(dir, 'new-project');
-  const foreign = join(newProject, '.kliprun/tasks/keep');
-  mkdirSync(foreign, { recursive: true });
-  writeFileSync(join(foreign, 'TASK.md'), 'Other task');
+  mkdirSync(newProject, { recursive: true });
+  writeFileSync(join(newProject, 'TASK.md'), 'Other task');
   const moved = await runner.save({ ...runner.get(first.id), directory: newProject }, runner.get(first.id).revision);
   await runner.action(moved.id, 'delete', { runId: null, deleteFolder: true });
-  expect(readFileSync(join(foreign, 'TASK.md'), 'utf8')).toBe('Other task');
+  expect(readFileSync(join(newProject, 'TASK.md'), 'utf8')).toBe('Other task');
 });
 
 test('a PID shared by two board rows does not rename either unresolved session', async () => {
@@ -419,7 +421,7 @@ test('Codex title-generation notify cannot claim the attempt before its real int
   await runner.tick();
   expect(runner.get(t.id).run!.wait?.reason).toBe('agent_waiting');
   writeFileSync(
-    join(dir, '.kliprun/tasks', t.slug, a.outputFile),
+    join(dir, a.outputFile),
     '---\nkliprun: implementation\nround: 1\nstatus: done\n---\nFixed.',
   );
   emit(main, 'Answer to a follow-up question');
@@ -454,7 +456,7 @@ for (const agent of ['opencode', 'antigravity'] as const)
     const sid = a.sessionId ?? 'antigravity:' + crypto.randomUUID();
     if (!a.sessionId) await runner.visible('session', { launchId: a.launchId, sessionId: sid });
     writeFileSync(
-      join(dir, '.kliprun/tasks', t.slug, a.outputFile),
+      join(dir, a.outputFile),
       '---\nkliprun: implementation\nround: 1\nstatus: done\n---\nOK',
     );
     await runner.tick();
@@ -522,7 +524,7 @@ test('a failing Git snapshot skips the Plan file check but still blocks Implemen
   expect(plan.readCheckSkipped).toBe(true);
   expect(plan.warnings[0]).toStartWith('Project file check skipped:');
   await runner.visible('claim', { launchId: plan.launchId, pid: process.pid });
-  writeFileSync(join(dir, '.kliprun/tasks', t.slug, 'PLAN.md'), '---\nkliprun: plan\nstatus: done\n---\nPlan');
+  writeFileSync(join(dir, 'PLAN.md'), '---\nkliprun: plan\nstatus: done\n---\nPlan');
   await runner.action(t.id, 'finish-stage', { runId: run.id });
   expect(runner.get(t.id).run!.wait?.reason).toBe('gate');
   await runner.action(t.id, 'approve', { runId: run.id });

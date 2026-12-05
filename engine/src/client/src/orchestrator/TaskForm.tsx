@@ -282,7 +282,7 @@ export function TaskForm({ task, defaults, directories, save, cancel }: Props) {
                   <FolderOpen size={16} />
                 </button>
               </div>
-              <small className="orch-hint">Stage files are saved to .kliprun/tasks/ in this folder.</small>
+              <small className="orch-hint">Stage files are saved directly in this folder.</small>
             </div>
           </section>
           <section className="orch-pipeline" aria-label="Pipeline stages">

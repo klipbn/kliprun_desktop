@@ -605,7 +605,7 @@ export default function Orchestrator({
                 {['delete', 'stop'].includes(command.action) && (
                   <label>
                     <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} />
-                    {command.action === 'delete' ? 'Also delete task folder' : 'Close terminals'}
+                    {command.action === 'delete' ? 'Also delete stage files' : 'Close terminals'}
                   </label>
                 )}
                 {error && <p role="alert">{error}</p>}

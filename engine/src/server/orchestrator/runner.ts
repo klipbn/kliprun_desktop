@@ -1,6 +1,5 @@
 import type { StoredTurn } from './storedTurns';
-import { existsSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync } from 'node:fs';
 import {
   defaultSettings,
   parseStageFile,
@@ -44,9 +43,9 @@ type Visible = { launchId?: string; pid?: number; reason?: string; sendId?: stri
 const last = (t: OrchestratorTask) => t.run!.attempts.at(-1)!;
 const uid = () => crypto.randomUUID();
 const folder = (t: OrchestratorTask) => {
-  const f = new TaskFolder(t.directory, t.slug);
+  const f = new TaskFolder(t.directory);
   if (f.directory !== t.directory || (t.folderIdentity && existsSync(f.path) && f.identity() !== t.folderIdentity))
-    throw Error('Task folder was replaced. Restore the original folder before continuing.');
+    throw Error('Working folder was replaced. Restore the original folder before continuing.');
   return f;
 };
 async function ensureFolder(t: OrchestratorTask) {
@@ -244,11 +243,9 @@ export class OrchestratorRunner {
     });
   }
   private newSlug(t: TaskInput, id: string) {
-    const parent = join(t.directory, '.kliprun', 'tasks');
     const used = new Set(
       [...this.tasks.values()].filter((v) => v.id !== id && v.directory === t.directory).map((v) => v.slug),
     );
-    if (existsSync(parent)) for (const name of readdirSync(parent)) used.add(name);
     return slugFor(t.title, used);
   }
   launch(id: string) {
@@ -340,7 +337,7 @@ export class OrchestratorRunner {
             : stage === 'implementation' && r.round > 1 && mode === 'next'
               ? 'Review round ' + (r.round - 1) + ' requested changes. Read '
               : 'Read ';
-      a.firstMessage = prefix + '.kliprun/tasks/' + t.slug + '/' + a.promptFile + ' and follow it exactly.';
+      a.firstMessage = prefix + a.promptFile + ' and follow it exactly.';
       const reusable =
         previous &&
         mode !== 'restart' &&
@@ -478,7 +475,6 @@ export class OrchestratorRunner {
       if (b.comment !== undefined && typeof b.comment !== 'string') throw Error('Invalid comment.');
       if (action === 'start' && !r) {
         const info = await workspace(t.directory);
-        if (!t.folderIdentity && existsSync(folder(t).path)) t.slug = this.newSlug(t, t.id);
         const f = folder(t);
         await f.create();
         t.folderIdentity = f.identity();
@@ -573,9 +569,7 @@ export class OrchestratorRunner {
             t,
             'KlipRun: this stage finishes only when you write ' +
               a.outputFile +
-              ' with status: done (see .kliprun/tasks/' +
-              t.slug +
-              '/' +
+              ' with status: done (see ' +
               a.promptFile +
               '). If you are blocked, ask the user here.',
           );
@@ -901,9 +895,7 @@ export class OrchestratorRunner {
             new Date(r.supervisor.lastCheckAt!).toISOString() +
             '): ' +
             note +
-            ' Details: .kliprun/tasks/' +
-            t.slug +
-            '/SUPERVISOR.md',
+            ' Details: SUPERVISOR.md',
           body.interrupt === true,
         );
         this.persist(t);

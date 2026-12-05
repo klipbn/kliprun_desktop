@@ -4,6 +4,22 @@ Notable changes to KlipRun Desktop are recorded here. Versions use [Semantic Ver
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-05
+
+### Added
+
+- **Automations** tab next to **Files** (`Control+6`; `Usage` moves to `Control+7` and `Statistics` to `Control+8`): schedule recurring or one-shot routines (`Interval`, `Daily`, `Weekdays`, `Weekly`, `Once`, or local `Cron`) with Claude Code, Codex, OpenCode, or Antigravity.
+- Run automations in **Background** (headless) mode with Markdown reports, optional Git diffs, `[ALERT]` detection for quiet-when-clean notifications, and **Continue in terminal**, or in **Terminal** mode to open an interactive tab on schedule.
+- Quick templates (*Morning digest*, *Repo & CI check*, *Daily changelog*), an Inbox with unread/alert filters, per-routine On/Off toggles, overlap protection, and `Skip` / `Catch up once` missed-run policies.
+
+### Changed
+
+- Orchestrator saves stage files (`TASK.md`, `PLAN.md`, `IMPLEMENTATION-*.md`, `REVIEW-*.md`, `HUMAN.md`, `SUPERVISOR.md`, `prompts/`, `changes/`, `history/`) directly inside the selected working folder instead of `.kliprun/tasks/<slug>/`, excludes them via `.git/info/exclude` scoped to that folder, and removes only Orchestrator stage files when deleting a task.
+
+### Fixed
+
+- Model and folder picker menus inside modal dialogs (`Automations`, `Orchestrator`, and `Workflow`) now align directly with their trigger field instead of shifting away when the dialog's opening animation leaves a CSS `transform` active.
+
 ## [1.0.1] - 2026-12-04
 
 ### Added

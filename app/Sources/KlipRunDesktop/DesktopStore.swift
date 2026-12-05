@@ -126,6 +126,7 @@ final class DesktopStore: ObservableObject {
         guard let baseURL = runtime.baseURL else { if error != runtime.error { error = runtime.error }; return }
         let api = DesktopAPI(baseURL: baseURL, token: runtime.token)
         await refreshOrchestrator(api)
+        await refreshAutomations(api)
         // Workflow notifications must not depend on the visible web view or session-store health.
         if let workflows: WorkflowStatusSnapshot = try? await api.get("api/workflows/status?host=desktop") {
             for notice in workflowTracker.observe(workflows.notices) {
@@ -278,7 +279,8 @@ final class DesktopStore: ObservableObject {
 
     func showPage(_ path: String) {
         let linkedTask = path.hasPrefix("/orchestrator?task=") && UUID(uuidString: String(path.dropFirst("/orchestrator?task=".count))) != nil
-        guard linkedTask || ["/sessions", "/", "/git", "/stats", "/office", "/usage", "/workflow", "/orchestrator"].contains(path) else { return }
+        let linkedRun = path.hasPrefix("/automations?run=") && UUID(uuidString: String(path.dropFirst("/automations?run=".count))) != nil
+        guard linkedTask || linkedRun || ["/sessions", "/", "/git", "/automations", "/stats", "/office", "/usage", "/workflow", "/orchestrator"].contains(path) else { return }
         terminalExpanded = false
         guard webReady, let webView else { pendingWebPage = path; return }
         webView.evaluateJavaScript("window.kliprunPendingNavigation = '\(path)'; window.dispatchEvent(new CustomEvent('kliprun:navigate', { detail: '\(path)' }));")
@@ -759,4 +761,51 @@ extension DesktopStore {
             }
         }
     }
+
+    private func refreshAutomations(_ api: DesktopAPI) async {
+        guard let status: AutomationStatus = try? await api.get("api/automations/status?host=desktop") else { return }
+        for launch in status.launches {
+            guard UUID(uuidString: launch.launchId) != nil, UUID(uuidString: launch.automationId) != nil,
+                  launch.directory.hasPrefix("/"), FileManager.default.fileExists(atPath: launch.promptFile),
+                  let agent = AgentLaunch.interactive(source: launch.source, argv: launch.argv, message: launch.message,
+                    home: FileManager.default.homeDirectoryForCurrentUser.path, inherited: ProcessInfo.processInfo.environment) else {
+                _ = await api.automation("reject", ["launchId": launch.launchId, "reason": "Invalid launch or missing prompt file."])
+                continue
+            }
+            let tab = TerminalSession(id: nextTerminalID, source: launch.source, directory: launch.directory, launch: agent,
+                name: launch.title, preferences: preferences, onExit: { [weak self] id in
+                    self?.closeTerminal(id)
+                })
+            nextTerminalID += 1
+            terminals.append(tab)
+            if launch.foreground { selectTerminalTab(tab.id) }
+            if !(await api.automation("claim", ["launchId": launch.launchId])) {
+                tab.terminate()
+            }
+        }
+        for notice in status.notices {
+            guard UUID(uuidString: notice.runId) != nil else { continue }
+            let key = "automation.notice." + notice.id
+            guard !defaults.bool(forKey: key) else { continue }
+            defaults.set(true, forKey: key)
+            let kind: AgentNotification.Kind = notice.kind == "done" ? .finished : .input
+            let popup = AgentNotification(sessionID: "automation:" + notice.runId, title: notice.title + ": " + notice.text, kind: kind,
+                revision: Date().timeIntervalSince1970 * 1000, actionLabel: "Open run")
+            notifications.show(popup) { [weak self] in
+                NSApp.activate(ignoringOtherApps: true)
+                self?.showPage("/automations?run=" + notice.runId)
+            }
+        }
+    }
+}
+
+private struct AutomationStatus: Decodable {
+    struct Launch: Decodable {
+        let launchId, automationId, runId, source, directory, title, message, promptFile: String
+        let argv: [String]
+        let foreground: Bool
+    }
+    struct Notice: Decodable { let id, automationId, runId, title, text, kind: String }
+    let launches: [Launch]
+    let notices: [Notice]
 }

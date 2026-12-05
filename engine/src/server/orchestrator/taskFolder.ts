@@ -10,15 +10,29 @@ import {
   readdirSync,
   realpathSync,
   renameSync,
+  rmdirSync,
   rmSync,
   writeFileSync,
   readFileSync,
 } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { runGit } from '../gitProcess';
 const limit = 2 * 1024 * 1024;
 const allowed =
   /^(?:TASK\.md|PLAN\.md|HUMAN\.md|SUPERVISOR\.md|(?:IMPLEMENTATION|REVIEW)-[1-9]\d{0,2}\.md|prompts\/[a-zA-Z0-9_-]+\.md|changes\/round-[1-9]\d{0,2}(?:-delta)?\.diff|history\/(?:[\w-]+\/)*[\w.-]+)$/;
+const ownedDirs = ['prompts', 'changes', 'history'] as const;
+const excludeEntries = [
+  'TASK.md',
+  'PLAN.md',
+  'HUMAN.md',
+  'SUPERVISOR.md',
+  'IMPLEMENTATION-*.md',
+  'REVIEW-*.md',
+  'prompts/',
+  'changes/',
+  'history/',
+] as const;
+const escapeExcludeSegment = (segment: string) => segment.replace(/[\\*?[\]]/g, '\\$&');
 export function atomicFile(path: string, data: string, mode = 0o600) {
   const tmp = join(dirname(path), '.tmp-' + crypto.randomUUID());
   try {
@@ -32,23 +46,24 @@ function directory(path: string, create: boolean) {
   if (create && !existsSync(path)) mkdirSync(path, { mode: 0o700 });
   if (!lstatSync(path).isDirectory() || realpathSync(path) !== path) throw Error('Unsafe task directory.');
 }
+function removeEmptyDirs(dir: string) {
+  if (!existsSync(dir)) return;
+  const info = lstatSync(dir);
+  if (!info.isDirectory() || realpathSync(dir) !== dir) return;
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    if (entry.isDirectory()) removeEmptyDirs(join(dir, entry.name));
+  }
+  if (readdirSync(dir).length === 0) rmdirSync(dir);
+}
 export class TaskFolder {
   readonly path: string;
   readonly directory: string;
-  constructor(
-    root: string,
-    readonly slug: string,
-  ) {
-    if (!/^[a-z0-9][a-z0-9-]{0,47}$/.test(slug)) throw Error('Invalid task slug.');
+  constructor(root: string) {
     this.directory = realpathSync(root);
-    this.path = join(this.directory, '.kliprun', 'tasks', slug);
+    this.path = this.directory;
   }
-  private base(create = false) {
-    let path = this.directory;
-    for (const part of ['.kliprun', 'tasks', this.slug]) {
-      path = join(path, part);
-      directory(path, create);
-    }
+  private base() {
+    directory(this.path, false);
   }
   identity() {
     this.base();
@@ -56,10 +71,20 @@ export class TaskFolder {
     return [info.dev, info.ino, info.birthtimeNs].join(':');
   }
   async create() {
-    this.base(true);
-    for (const sub of ['prompts', 'changes', 'history']) directory(join(this.path, sub), true);
-    const check = await runGit(this.directory, ['rev-parse', '--git-path', 'info/exclude'], { allowFailure: true });
-    if (!check.code) {
+    this.base();
+    for (const sub of ownedDirs) directory(join(this.path, sub), true);
+    const [top, check] = await Promise.all([
+      runGit(this.directory, ['rev-parse', '--show-toplevel'], { allowFailure: true }),
+      runGit(this.directory, ['rev-parse', '--git-path', 'info/exclude'], { allowFailure: true }),
+    ]);
+    if (!top.code && !check.code) {
+      const toplevel = realpathSync(top.out.trimEnd());
+      const rel = relative(toplevel, this.directory);
+      const prefix =
+        rel && !rel.startsWith('..')
+          ? '/' + rel.split(sep).map(escapeExcludeSegment).join('/') + '/'
+          : '/';
+      const patterns = excludeEntries.map((entry) => prefix + entry);
       const exclude = resolve(this.directory, check.out.trimEnd());
       mkdirSync(dirname(exclude), { recursive: true });
       if (realpathSync(dirname(exclude)) !== dirname(exclude)) throw Error('Unsafe Git exclude directory.');
@@ -68,8 +93,10 @@ export class TaskFolder {
         const info = fstatSync(fd);
         if (!info.isFile() || info.nlink !== 1) throw Error('Unsafe Git exclude file.');
         const contents = readFileSync(fd, 'utf8');
-        if (!contents.split(/\r?\n/).includes('.kliprun/'))
-          writeFileSync(fd, (contents && !contents.endsWith('\n') ? '\n' : '') + '.kliprun/\n');
+        const existing = new Set(contents.split(/\r?\n/));
+        const missing = patterns.filter((pattern) => !existing.has(pattern));
+        if (missing.length)
+          writeFileSync(fd, (contents && !contents.endsWith('\n') ? '\n' : '') + missing.join('\n') + '\n');
       } finally {
         closeSync(fd);
       }
@@ -134,6 +161,7 @@ export class TaskFolder {
   }
   remove() {
     this.base();
-    rmSync(this.path, { recursive: true });
+    for (const name of this.list()) rmSync(this.file(name), { force: true });
+    for (const sub of ownedDirs) removeEmptyDirs(join(this.path, sub));
   }
 }

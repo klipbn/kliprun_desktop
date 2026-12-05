@@ -1,5 +1,5 @@
 import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ListTree, ArrowDownToLine, BarChart3, Building2, Columns3, Folder, Gauge, FolderOpen, PanelRightOpen, PanelTopClose, PanelTopOpen, Settings2, SquareTerminal } from "lucide-react";
+import { Clock, ListTree, ArrowDownToLine, BarChart3, Building2, Columns3, Folder, Gauge, FolderOpen, PanelRightOpen, PanelTopClose, PanelTopOpen, Settings2, SquareTerminal } from "lucide-react";
 import type { CardPayload, ColumnKey } from "@shared/types";
 import { sessionCards } from "@shared/readTracker";
 import { linkedSessionId } from "@shared/sessionLink";
@@ -33,6 +33,7 @@ const Statistics = lazy(() => import("./statistics/Statistics").then(page => ({ 
 const Office = lazy(() => import("./office/Office"));
 const Usage = lazy(() => import("./quota/Usage"));
 const Git = lazy(() => import("./git/Git").then(page => ({ default: memo(page.default) })));
+const Automations = lazy(() => import("./automations/Automations").then(page => ({ default: memo(page.default) })));
 const Orchestrator = lazy(() => import("./orchestrator/Orchestrator").then(page => ({ default: memo(page.default) })));
 const Workflow = lazy(() => import("./workflow/Workflow").then(page => ({ default: memo(page.default) })));
 const MemoBoardColumn = memo(BoardColumn);
@@ -42,7 +43,7 @@ const FILTER_LABELS = { project: "All projects", agent: "All agents", model: "Al
 const FILTER_CONTROL = "min-w-0 rounded-md border border-border bg-surface px-2.5 py-1.5 text-xs text-text-secondary transition-colors duration-150 hover:border-accent/50 hover:text-text-primary focus-visible:outline-none focus-visible:border-accent focus-visible:ring-2 focus-visible:ring-accent/30";
 
 function currentPage() {
-  return window.location.pathname === "/orchestrator" ? "orchestrator" : window.location.pathname === "/workflow" ? "workflow" : window.location.pathname === "/sessions" ? "sessions" : window.location.pathname === "/git" ? "git" : window.location.pathname === "/stats" ? "stats" : window.location.pathname === "/office" ? "office" : window.location.pathname === "/usage" ? "usage" : "board";
+  return window.location.pathname === "/orchestrator" ? "orchestrator" : window.location.pathname === "/automations" ? "automations" : window.location.pathname === "/workflow" ? "workflow" : window.location.pathname === "/sessions" ? "sessions" : window.location.pathname === "/git" ? "git" : window.location.pathname === "/stats" ? "stats" : window.location.pathname === "/office" ? "office" : window.location.pathname === "/usage" ? "usage" : "board";
 }
 
 function ConnectionIndicator(state: "connecting" | "live" | "polling", error: string | null) {
@@ -177,6 +178,12 @@ export default function App() {
     window.history.pushState(null, "", "/git");
     setPage("git");
   }, []);
+  const openAutomations = useCallback((path = "/automations") => {
+    if (window.location.pathname === "/stats") statisticsSearch.current = window.location.search;
+    window.history.pushState(null, "", path);
+    setPage("automations");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  }, []);
   const openOrchestrator = useCallback((path = "/orchestrator") => {
     if (window.location.pathname === "/stats") statisticsSearch.current = window.location.search;
     window.history.pushState(null, "", path); setPage("orchestrator");
@@ -193,18 +200,19 @@ export default function App() {
     else if (path === "/office") openOffice();
     else if (path === "/usage") openUsage();
     else if (path === "/git") openGit();
+    else if (path.split("?")[0] === "/automations") openAutomations(path);
     else if (path.split("?")[0] === "/orchestrator") openOrchestrator(path);
     else if (path === "/workflow") openWorkflow();
-  }), [backToBoard, openStatistics, openOffice, openUsage, openGit, openSessions, openWorkflow, openOrchestrator]);
+  }), [backToBoard, openStatistics, openOffice, openUsage, openGit, openAutomations, openSessions, openWorkflow, openOrchestrator]);
   useEffect(() => {
     const navigate = (event: KeyboardEvent) => {
       if (!event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || document.querySelector("dialog[open]")) return;
-      const action = [openSessions, backToBoard, openOrchestrator, openOffice, openGit, openUsage, openStatistics][Number(event.key) - 1];
+      const action = [openSessions, backToBoard, openOrchestrator, openOffice, openGit, openAutomations, openUsage, openStatistics][Number(event.key) - 1];
       if (action) { event.preventDefault(); action(); }
     };
     window.addEventListener("keydown", navigate);
     return () => window.removeEventListener("keydown", navigate);
-  }, [openSessions, backToBoard, openOrchestrator, openOffice, openGit, openUsage, openStatistics]);
+  }, [openSessions, backToBoard, openOrchestrator, openOffice, openGit, openAutomations, openUsage, openStatistics]);
   const menuActions = useRef({ newProject: () => {}, findSession: () => {}, refresh: () => {} });
   menuActions.current = {
     newProject: () => { openSessions(); setSessionMenuRequest("new-project"); },
@@ -328,8 +336,9 @@ export default function App() {
               { id: "orchestrator", label: "Orchestrator", page: "orchestrator", icon: ListTree, shortcut: 3, onClick: () => openOrchestrator() },
               { id: "office", label: "Office", page: "office", icon: Building2, shortcut: 4, onClick: page === "office" ? backToBoard : openOffice },
               { id: "git", label: "Files", page: "git", icon: FolderOpen, shortcut: 5, onClick: openGit },
-              { id: "usage", label: "Usage", page: "usage", icon: Gauge, shortcut: 6, onClick: page === "usage" ? backToBoard : openUsage },
-              { id: "statistics", label: "Statistics", page: "stats", icon: BarChart3, shortcut: 7, onClick: showStatistics ? backToBoard : openStatistics },
+              { id: "automations", label: "Automations", page: "automations", icon: Clock, shortcut: 6, onClick: () => openAutomations() },
+              { id: "usage", label: "Usage", page: "usage", icon: Gauge, shortcut: 7, onClick: page === "usage" ? backToBoard : openUsage },
+              { id: "statistics", label: "Statistics", page: "stats", icon: BarChart3, shortcut: 8, onClick: showStatistics ? backToBoard : openStatistics },
             ].map(item => <button key={item.id} type="button" onClick={item.onClick} aria-label={item.label}
               aria-pressed={page === item.page} data-testid={`${item.id}-button`} title={`${item.label} (Control+${item.shortcut})`}
               className={`${HEADER_BUTTON} text-text-primary hover:bg-white/10 ${page === item.page ? "border-accent/40 bg-accent/10" : "border-border"}`}>
@@ -382,6 +391,10 @@ export default function App() {
 
       {page === "git" && <Suspense fallback={<div className="flex-1 flex items-center justify-center text-text-secondary">Loading files…</div>}>
         <Git />
+      </Suspense>}
+
+      {page === "automations" && <Suspense fallback={<div className="flex-1 flex items-center justify-center text-text-secondary">Loading automations…</div>}>
+        <Automations directories={gitDirectories} />
       </Suspense>}
 
       {showStatistics && (

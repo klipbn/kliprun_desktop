@@ -38,9 +38,10 @@ export function WorkflowPicker({ label, value, options, onChange, disabled = fal
   function place() {
     const anchor = trigger.current?.getBoundingClientRect(); if (!anchor) return;
     if (anchor.bottom <= 8 || anchor.top >= window.innerHeight - 8) { close(); return; }
-    const inspector = trigger.current?.closest('.workflow-inspector-content, .orch-task-scroll, .orch-detail-body')?.getBoundingClientRect();
+    const inspector = trigger.current?.closest('.workflow-inspector-content, .orch-task-scroll, .orch-detail-body, .auto-form-scroll')?.getBoundingClientRect();
     if (inspector && (anchor.bottom <= inspector.top || anchor.top >= inspector.bottom)) { close(); return; }
-    const modal = trigger.current?.closest('dialog[open]')?.getBoundingClientRect();
+    const modalEl = trigger.current?.closest('dialog[open]') as HTMLElement | null;
+    const modal = modalEl?.getBoundingClientRect();
     const margin = 8, gap = 5;
     const left = (modal?.left ?? 0) + margin, right = (modal?.right ?? window.innerWidth) - margin;
     // Match the field so the menu lines up with it; very narrow fields get a readable minimum.
@@ -48,9 +49,15 @@ export function WorkflowPicker({ label, value, options, onChange, disabled = fal
     const below = (modal?.bottom ?? window.innerHeight) - anchor.bottom - margin - gap;
     const above = anchor.top - (modal?.top ?? 0) - margin - gap;
     const useAbove = below < 220 && above > below;
+    const targetLeft = Math.max(left, Math.min(anchor.left, right - width));
+    // If an ancestor dialog currently has a CSS transform (e.g. during open animation), fixed coordinates are relative to it.
+    const transformed = modalEl && modal && getComputedStyle(modalEl).transform !== 'none';
+    const offsetX = transformed ? modal.left : 0;
+    const offsetY = transformed ? modal.top : 0;
+    const containerBottom = transformed ? modal.bottom : window.innerHeight;
     setPosition({ width, maxHeight: Math.max(0, Math.min(340, useAbove ? above : below)),
-      left: Math.max(left, Math.min(anchor.left, right - width)),
-      ...(useAbove ? { bottom: window.innerHeight - anchor.top + gap } : { top: anchor.bottom + gap }) });
+      left: targetLeft - offsetX,
+      ...(useAbove ? { bottom: containerBottom - anchor.top + gap } : { top: anchor.bottom + gap - offsetY }) });
   }
 
   useLayoutEffect(() => {
