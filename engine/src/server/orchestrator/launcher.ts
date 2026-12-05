@@ -169,7 +169,7 @@ export function createLaunch(
     source: a.agent,
     directory: t.directory,
     argv,
-    promptFile: join(t.directory, '.kliprun', 'tasks', t.slug, a.promptFile),
+    promptFile: join(t.directory, a.promptFile),
     message: a.firstMessage!,
     foreground: !!a.foreground,
   };

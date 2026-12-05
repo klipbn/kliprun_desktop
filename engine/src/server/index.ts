@@ -20,6 +20,9 @@ import { join } from 'node:path';
 import { OrchestratorStore } from './orchestrator/store';
 import { OrchestratorRunner } from './orchestrator/runner';
 import { registerOrchestrator } from './orchestrator/routes';
+import { AutomationStore } from './automations/store';
+import { AutomationRunner } from './automations/runner';
+import { registerAutomations } from './automations/routes';
 import { storedTurns } from './orchestrator/storedTurns';
 import { SessionIndex } from './orchestrator/sessionIndex';
 import { WorkflowStore } from './workflow/store';
@@ -130,6 +133,10 @@ orchestrator.lastAgentResponse = async attempt => {
   return messages.find(m => m.role === 'assistant' && (m.completed ?? m.created ?? 0) >= attempt.startedAt && m.text.trim())?.text;
 };
 registerOrchestrator(app, orchestrator);
+const automationStore = new AutomationStore(join(workflowState, 'automations.sqlite3'));
+const automations = new AutomationRunner(automationStore, workflowState, agentSettings);
+registerAutomations(app, automations);
+automations.startScheduler(15_000);
 let ticking = false;
 const orchestratorTimer = setInterval(async () => {
   if (ticking) return;
@@ -173,6 +180,8 @@ async function shutdown() {
   watcher.stop();
   service.stop();
   clearInterval(orchestratorTimer);
+  await automations.shutdown();
+  automationStore.close();
   await orchestrator.shutdown();
   orchestratorStore.close();
   await workflows.close();

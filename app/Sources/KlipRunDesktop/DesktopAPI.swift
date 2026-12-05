@@ -39,6 +39,19 @@ struct ResumeSessionDetail: Decodable {
         return (result?.1 as? HTTPURLResponse)?.statusCode == 200
     }
 
+    func automation(_ action: String, _ body: [String: Any]) async -> Bool {
+        guard let url = DesktopURL.make(base: baseURL, pathAndQuery: "api/automations/visible/" + action),
+              let data = try? JSONSerialization.data(withJSONObject: body) else { return false }
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.timeoutInterval = 10
+        request.httpBody = data
+        let result = try? await URLSession.shared.data(for: request)
+        return (result?.1 as? HTTPURLResponse)?.statusCode == 200
+    }
+
     func board() async throws -> (DesktopBoard, BoardSnapshot) {
         var request = URLRequest(url: DesktopURL.make(base: baseURL, pathAndQuery: "api/board")!)
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")

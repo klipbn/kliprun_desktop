@@ -23,8 +23,7 @@ export function taskBrief(t: OrchestratorTask) {
   );
 }
 export function stagePrompt(t: OrchestratorTask, a: StageAttempt, files: string[]) {
-  const folder = '.kliprun/tasks/' + t.slug,
-    run = t.run!,
+  const run = t.run!,
     n = a.round;
   const read = ['TASK.md'];
   if (a.stage !== 'plan' && t.stages.plan.enabled) read.push('PLAN.md');
@@ -41,9 +40,8 @@ export function stagePrompt(t: OrchestratorTask, a: StageAttempt, files: string[
     '# KlipRun Orchestrator · ' + stageLabel(a.stage) + (n > 1 ? ', round ' + n : ''),
     'Task: ' + t.title,
     'Working folder: ' + t.directory,
-    'Task folder: ' + folder,
     'You are one stage of a pipeline: Plan → Implementation → Review. The user watches this terminal and may write here.',
-    'Read the files listed below in the task folder before starting. User comments in HUMAN.md override earlier files.',
+    'Read the files listed below in the working folder before starting. User comments in HUMAN.md override earlier files.',
     'Do not commit, push, or create or switch branches. The user handles Git.',
     a.stage === 'plan'
       ? 'Record reasonable assumptions in the plan. Ask one focused question here only if the answer is necessary to choose an approach. Use status: needs_input only with that question.'
@@ -57,7 +55,7 @@ export function stagePrompt(t: OrchestratorTask, a: StageAttempt, files: string[
       'If the task brief and user comments give you enough to act, draft PLAN.md directly. A simple task usually needs one to three steps and one acceptance check.',
       'When a specific unknown would change your plan, read the relevant local file or the reference supplied as the task brief. Stop exploring as soon as you can outline the work.',
       'Leave data collection, credential and access checks, builds and test runs to Implementation. For a report, describe the source, filters and verification as steps. Use external services during Plan only to read an explicitly referenced brief or to answer a research question the user assigned to this stage.',
-      'Your only file change during Plan is PLAN.md in the task folder. Keep each section brief and mark inapplicable sections N/A.',
+      'Your only file change during Plan is PLAN.md in the working folder. Keep each section brief and mark inapplicable sections N/A.',
     );
     const history = files
       .filter((p) => /^history\/PLAN-\d+\.md$/.test(p))
@@ -71,7 +69,7 @@ export function stagePrompt(t: OrchestratorTask, a: StageAttempt, files: string[
       t.stages.plan.enabled
         ? 'Follow PLAN.md.'
         : 'There is no separate plan: plan briefly yourself and describe the plan in Summary.',
-      'Implement the change and run the checks that prove it works. In the task folder write only ' + a.outputFile + '.',
+      'Implement the change and run the checks that prove it works. Do not edit other KlipRun stage files; write only ' + a.outputFile + '.',
     );
     const review = read.find((f) => f.startsWith('REVIEW-'));
     if (review) lines.push('Fix every [blocking] finding in ' + review + '; if you disagree with one, explain why.');
@@ -89,7 +87,7 @@ export function stagePrompt(t: OrchestratorTask, a: StageAttempt, files: string[
             (n > 1 ? ' and changes/round-' + n + '-delta.diff' : '') +
             ' and open the changed files.'
           : 'There is no Git repository: inspect the files listed in IMPLEMENTATION-' + n + '.md.'),
-      'Run checks. Do not modify project files outside the task folder.',
+      'Run checks. Do not modify project files; write only ' + a.outputFile + '.',
       'Use acceptance criteria from ' + (t.stages.plan.enabled ? 'PLAN.md.' : 'TASK.md.'),
       'Choose exactly one verdict: approved when criteria are met, changes_requested when at least one finding is [blocking], or needs_input when you need an answer from the user.',
     );
@@ -104,7 +102,7 @@ export function stagePrompt(t: OrchestratorTask, a: StageAttempt, files: string[
       (n > 1 ? ' Previous findings.' : '');
   }
   lines.push(
-    'Write ' + folder + '/' + a.outputFile + ':',
+    'Write ' + a.outputFile + ':',
     '---',
     'kliprun: ' + a.stage,
     ...(a.stage === 'plan' ? [] : ['round: ' + n]),

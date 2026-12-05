@@ -90,7 +90,7 @@ export async function checkSupervisor(
     a = r.attempts.at(-1)!,
     cfg = t.supervisor,
     now = Date.now(),
-    f = new TaskFolder(t.directory, t.slug);
+    f = new TaskFolder(t.directory);
   const tree = r.folder.root ? await snapshot(r.folder.root) : undefined;
   const activity = await inspect(a);
   const key = JSON.stringify([tree?.tree, activity.at ?? a.lastTurnEndAt, activity.turns ?? a.turnEnds]);

@@ -61,7 +61,7 @@
 
 .animate-dialog-in,
 dialog[open] {
-  animation: dialog-in var(--motion-base, 180ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) both;
+  animation: dialog-in var(--motion-base, 180ms) var(--ease-out, cubic-bezier(0.22, 1, 0.36, 1)) backwards;
 }
 
 /* Side drawer / details panel entrance */

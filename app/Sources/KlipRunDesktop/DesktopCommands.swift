@@ -62,8 +62,9 @@ struct DesktopCommands: Commands {
             Button("Orchestrator") { store.showPage("/orchestrator") }.keyboardShortcut("3", modifiers: .control)
             Button("Office") { store.showPage("/office") }.keyboardShortcut("4", modifiers: .control)
             Button("Files") { store.showPage("/git") }.keyboardShortcut("5", modifiers: .control)
-            Button("Usage") { store.showPage("/usage") }.keyboardShortcut("6", modifiers: .control)
-            Button("Statistics") { store.showPage("/stats") }.keyboardShortcut("7", modifiers: .control)
+            Button("Automations") { store.showPage("/automations") }.keyboardShortcut("6", modifiers: .control)
+            Button("Usage") { store.showPage("/usage") }.keyboardShortcut("7", modifiers: .control)
+            Button("Statistics") { store.showPage("/stats") }.keyboardShortcut("8", modifiers: .control)
             Divider()
             Button("Find Session…") { menu.run(.findSession) }.keyboardShortcut("f", modifiers: [.command, .shift]).disabled(!menu.canRun(.findSession))
         }
