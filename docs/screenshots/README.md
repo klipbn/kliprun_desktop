@@ -11,7 +11,7 @@ fictional model IDs, checks keyboard selection, custom IDs, agent switching, pre
 publication settings and menus at 1440×900, 900×600, 500×500 and 900×320 in dark and light
 themes. Review images stay in `/private/tmp`; the test starts no agents and publishes nothing.
 
-The 29 release screenshots were captured from **KlipRun Desktop 1.0.1** on **2026-12-04**, using Graphite. The original palette is named Midnight. Session IDs, titles, project paths, models, priority markers, Git metadata, quotas, and usage totals come only from [`mock-api.json`](mock-api.json). The preview fixes the clock to the fixture’s `board.generated_at` (2026-10-14), supplies a stub desktop bridge, and disables Office motion. No live engine, user session store, credentials, quota API, or agent process is used.
+The 29 release screenshots were captured from **KlipRun Desktop 1.1.0** on **2026-12-05**, using Graphite. The original palette is named Midnight. Session IDs, titles, project paths, models, priority markers, Git metadata, quotas, and usage totals come only from [`mock-api.json`](mock-api.json). The preview fixes the clock to the fixture’s `board.generated_at` (2026-10-14), supplies a stub desktop bridge, and disables Office motion. No live engine, user session store, credentials, quota API, or agent process is used.
 
 | File | Size | Example shown |
 | --- | --- | --- |
