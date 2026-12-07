@@ -4,6 +4,16 @@ Notable changes to KlipRun Desktop are recorded here. Versions use [Semantic Ver
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-07
+
+### Added
+
+- Collapsible groups in **Routines**, with drag-and-drop and a group picker for moving automations. Starred routines also appear in **Favorites** at the top.
+
+### Changed
+
+- Automations now save terminal prompts and background run files in the selected working folder. Background reports, agent logs, and captured Git diffs remain available there after the run finishes.
+
 ## [1.1.0] - 2026-12-05
 
 ### Added

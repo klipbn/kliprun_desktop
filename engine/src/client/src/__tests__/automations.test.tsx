@@ -6,7 +6,8 @@ import { defaultAutomationInput, type Automation } from '@shared/automations';
 
 test('AutomationForm renders templates, schedule controls, execution modes, and no preselected folder', () => {
   const html = renderToStaticMarkup(
-    <AutomationForm directories={['/tmp/recent-project']} save={async () => {}} cancel={() => {}} />,
+    <AutomationForm directories={['/tmp/recent-project']} groups={[{ id: 'ops', name: 'Operations', collapsed: true }]}
+      save={async () => {}} cancel={() => {}} />,
   );
   expect(html).toContain('Morning digest');
   expect(html).toContain('Repo &amp; CI check');
@@ -17,6 +18,8 @@ test('AutomationForm renders templates, schedule controls, execution modes, and 
   expect(html).toContain('Cron');
   expect(html).toContain('>Select a folder</span>');
   expect(html).toContain('Create automation');
+  expect(html).toContain('Operations');
+  expect(html).toContain('Ungrouped');
 });
 
 test('AutomationForm populates an existing automation for editing', () => {
@@ -50,6 +53,7 @@ test('AutomationForm populates an existing automation for editing', () => {
 test('Automations page renders sidebar, Inbox, and New automation button', () => {
   const html = renderToStaticMarkup(<Automations directories={[]} />);
   expect(html).toContain('New automation');
+  expect(html).toContain('New group');
   expect(html).toContain('Inbox');
   expect(html).toContain('Alerts &amp; errors');
 });
