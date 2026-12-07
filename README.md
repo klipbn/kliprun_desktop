@@ -10,6 +10,10 @@ A macOS app for running and watching AI coding agents — **OpenCode**, **Codex*
 - **Automations** — schedule recurring or one-shot agent routines in the background or a terminal tab, with an Inbox for Markdown reports, Git diffs, and smart alert notifications.
 - **Sessions, Usage, Statistics** — searchable history, provider limits, and token usage.
 
+Automations keep their files inside the **Working folder** you select. A terminal launch, including **Continue in terminal**, reads `automations/launches/<launch-id>/prompt.md`. A background run keeps its prompt, `report.md`, available agent logs, and any `changes.diff` in `automations/runs/<run-id>/`. Git ignores each generated run or launch folder. Schedules and Inbox history are stored in KlipRun's local database.
+
+In **Routines**, choose **New group** to organize automations. Pick a group when creating a routine, or move an existing routine by dragging it onto a group or using its **Move to group** control. Star a routine to add a shortcut in **Favorites** at the top. Click a group header to collapse or expand it. KlipRun remembers your groups, favorites, and collapsed sections after restart.
+
 ## Screenshots
 
 ![Kanban](docs/screenshots/kanban.png)
@@ -32,7 +36,7 @@ A macOS app for running and watching AI coding agents — **OpenCode**, **Codex*
 
 Requires an **Apple Silicon Mac with macOS 13 or later**.
 
-1. Download `KlipRun-1.1.0-macos-arm64.zip` from the [latest release](https://github.com/klipbn/kliprun_desktop/releases/latest).
+1. Download `KlipRun-1.1.1-macos-arm64.zip` from the [latest release](https://github.com/klipbn/kliprun_desktop/releases/latest).
 2. Unzip it and move `KlipRun.app` to **Applications**.
 3. Open the app. If macOS blocks it, go to **System Settings → Privacy & Security → Open Anyway** (the build is signed locally, not notarized).
 
