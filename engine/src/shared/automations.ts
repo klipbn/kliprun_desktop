@@ -59,8 +59,21 @@ export interface AutomationRun {
   unread: boolean;
 }
 
+export interface RoutineGroup {
+  id: string;
+  name: string;
+  collapsed: boolean;
+}
+
+export interface RoutinePlacement {
+  groupId: string;
+  favorite: boolean;
+}
+
 export interface AutomationBoard {
   automations: Automation[];
+  groups: RoutineGroup[];
+  placements: Record<string, RoutinePlacement>;
   inbox: AutomationRun[];
   unreadCount: number;
   alertCount: number;

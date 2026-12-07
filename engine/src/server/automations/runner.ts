@@ -139,7 +139,7 @@ export class AutomationRunner {
       if (run.unread && (run.status === 'alert' || run.status === 'error')) alertCount++;
       if (run.status === 'running') runningCount++;
     }
-    return { automations, inbox, unreadCount, alertCount, runningCount };
+    return { automations, groups: this.store.groups(), placements: this.store.placements(), inbox, unreadCount, alertCount, runningCount };
   }
 
   runs(automationId: string) {
@@ -154,7 +154,7 @@ export class AutomationRunner {
     };
   }
 
-  async save(input: AutomationInput): Promise<Automation> {
+  async save(input: AutomationInput, groupId?: string): Promise<Automation> {
     const issues = validateAutomation(input);
     if (issues.length) throw Error(issues.join(' '));
     const info = await workspace(input.directory);
@@ -182,7 +182,7 @@ export class AutomationRunner {
       createdAt: existing?.createdAt ?? now,
       updatedAt: now,
     };
-    this.store.saveAutomation(automation);
+    this.store.saveAutomation(automation, groupId);
     this.onChange();
     return automation;
   }

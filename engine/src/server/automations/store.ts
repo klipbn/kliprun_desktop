@@ -1,7 +1,7 @@
 import { Database } from 'bun:sqlite';
 import { chmodSync, mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
-import type { Automation, AutomationRun } from '@shared/automations';
+import type { Automation, AutomationRun, RoutineGroup, RoutinePlacement } from '@shared/automations';
 
 const MAX_RUNS_PER_AUTOMATION = 50;
 
@@ -15,6 +15,7 @@ export class AutomationStore {
     this.db.exec(`
       PRAGMA journal_mode=WAL;
       PRAGMA busy_timeout=1000;
+      PRAGMA foreign_keys=ON;
       CREATE TABLE IF NOT EXISTS automations (
         id TEXT PRIMARY KEY,
         data TEXT NOT NULL
@@ -27,6 +28,15 @@ export class AutomationStore {
       );
       CREATE INDEX IF NOT EXISTS idx_runs_automation ON runs(automation_id, started_at DESC);
       CREATE INDEX IF NOT EXISTS idx_runs_started ON runs(started_at DESC);
+      CREATE TABLE IF NOT EXISTS routine_groups (
+        id TEXT PRIMARY KEY, name TEXT NOT NULL COLLATE NOCASE UNIQUE, collapsed INTEGER NOT NULL DEFAULT 0
+      );
+      INSERT OR IGNORE INTO routine_groups (id, name) VALUES ('favorites', 'Favorites'), ('ungrouped', 'Ungrouped');
+      CREATE TABLE IF NOT EXISTS routine_placements (
+        automation_id TEXT PRIMARY KEY REFERENCES automations(id) ON DELETE CASCADE,
+        group_id TEXT NOT NULL REFERENCES routine_groups(id),
+        favorite INTEGER NOT NULL
+      );
     `);
   }
 
@@ -43,11 +53,54 @@ export class AutomationStore {
     return JSON.parse(row.data) as Automation;
   }
 
-  saveAutomation(automation: Automation): Automation {
-    this.db
-      .query('INSERT INTO automations(id, data) VALUES(?, ?) ON CONFLICT(id) DO UPDATE SET data=excluded.data')
-      .run(automation.id, JSON.stringify(automation));
+  saveAutomation(automation: Automation, groupId?: string): Automation {
+    this.db.transaction(() => {
+      this.db.query('INSERT INTO automations(id, data) VALUES(?, ?) ON CONFLICT(id) DO UPDATE SET data=excluded.data')
+        .run(automation.id, JSON.stringify(automation));
+      if (groupId !== undefined) this.organize(automation.id, { groupId });
+    })();
     return automation;
+  }
+
+  groups(): RoutineGroup[] {
+    return this.db.query<{ id: string; name: string; collapsed: number }, []>(
+      `SELECT id, name, collapsed FROM routine_groups
+       ORDER BY CASE id WHEN 'favorites' THEN 0 WHEN 'ungrouped' THEN 2 ELSE 1 END, rowid`,
+    ).all().map(g => ({ ...g, collapsed: Boolean(g.collapsed) }));
+  }
+
+  createGroup(raw: unknown): RoutineGroup {
+    const name = typeof raw === 'string' ? raw.trim() : '';
+    if (!name || name.length > 60) throw Error('Enter a group name between 1 and 60 characters.');
+    if (this.groups().some(g => g.name.toLowerCase() === name.toLowerCase())) throw Error('This group name is already in use.');
+    const id = crypto.randomUUID();
+    this.db.query('INSERT INTO routine_groups (id, name) VALUES (?, ?)').run(id, name);
+    return { id, name, collapsed: false };
+  }
+
+  collapseGroup(id: string, collapsed: unknown) {
+    if (typeof collapsed !== 'boolean') throw Error('Choose whether the group is collapsed.');
+    if (!this.db.query('UPDATE routine_groups SET collapsed=? WHERE id=?').run(Number(collapsed), id).changes)
+      throw Error('Group not found.');
+  }
+
+  placements(): Record<string, RoutinePlacement> {
+    const rows = this.db.query<{ automation_id: string; group_id: string; favorite: number }, []>(
+      'SELECT automation_id, group_id, favorite FROM routine_placements',
+    ).all();
+    return Object.fromEntries(rows.map(r => [r.automation_id, { groupId: r.group_id, favorite: Boolean(r.favorite) }]));
+  }
+
+  organize(id: string, { groupId, favorite }: Partial<RoutinePlacement>) {
+    if (groupId === undefined && favorite === undefined) throw Error('Choose a group or favorite setting.');
+    if (favorite !== undefined && typeof favorite !== 'boolean') throw Error('Invalid favorite setting.');
+    if (groupId !== undefined && (typeof groupId !== 'string' || groupId === 'favorites' ||
+        !this.db.query('SELECT 1 FROM routine_groups WHERE id=?').get(groupId))) throw Error('Choose an existing group.');
+    this.getAutomation(id);
+    this.db.query(`INSERT INTO routine_placements (automation_id, group_id, favorite)
+      VALUES ($id, COALESCE($group, 'ungrouped'), COALESCE($favorite, 0))
+      ON CONFLICT(automation_id) DO UPDATE SET group_id=COALESCE($group, group_id), favorite=COALESCE($favorite, favorite)`)
+      .run({ $id: id, $group: groupId ?? null, $favorite: favorite === undefined ? null : Number(favorite) });
   }
 
   deleteAutomation(id: string) {

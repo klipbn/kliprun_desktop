@@ -23,7 +23,17 @@ export function registerAutomations(parent: Hono, runner: AutomationRunner) {
 
   app.post('/', async (c) => {
     const body = await c.req.json();
-    return c.json(await runner.save(body.automation ?? body));
+    return c.json(await runner.save(body.automation ?? body, body.groupId));
+  });
+
+  app.post('/groups', async (c) => c.json(runner.store.createGroup((await c.req.json()).name)));
+  app.post('/groups/:id/collapse', async (c) => {
+    runner.store.collapseGroup(c.req.param('id'), (await c.req.json()).collapsed);
+    return c.json({ ok: true });
+  });
+  app.post('/:id/organize', async (c) => {
+    runner.store.organize(c.req.param('id'), await c.req.json());
+    return c.json({ ok: true });
   });
 
   app.delete('/:id', (c) => {

@@ -32,6 +32,7 @@ import { HarnessIcon } from '../components/HarnessIcon';
 import { DiffView } from '../git/DiffView';
 import { automationRequest } from './api';
 import { AutomationForm } from './AutomationForm';
+import { RoutineList } from './RoutineList';
 import './automations.css';
 
 const MARKDOWN_PLUGINS = [remarkGfm];
@@ -87,6 +88,8 @@ function StatusIcon({ status }: { status: AutomationRunStatus | null }) {
 export default function Automations({ directories }: { directories: string[] }) {
   const [board, setBoard] = useState<AutomationBoard>({
     automations: [],
+    groups: [],
+    placements: {},
     inbox: [],
     unreadCount: 0,
     alertCount: 0,
@@ -103,16 +106,19 @@ export default function Automations({ directories }: { directories: string[] }) 
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const latestLoad = useRef(0);
 
   const load = useCallback(async () => {
+    const request = ++latestLoad.current;
     try {
       const data = await automationRequest<AutomationBoard>('');
+      if (request !== latestLoad.current) return;
       setBoard(data);
       setError('');
     } catch (e) {
-      setError((e as Error).message);
+      if (request === latestLoad.current) setError((e as Error).message);
     } finally {
-      setLoading(false);
+      if (request === latestLoad.current) setLoading(false);
     }
   }, []);
 
@@ -182,8 +188,8 @@ export default function Automations({ directories }: { directories: string[] }) 
     }
   }, [activeRun?.id]);
 
-  const saveAutomation = async (input: AutomationInput) => {
-    const saved = await automationRequest<Automation>('', { automation: input });
+  const saveAutomation = async (input: AutomationInput, groupId?: string) => {
+    const saved = await automationRequest<Automation>('', { automation: input, groupId });
     setEditing(null);
     setView(saved.id);
     await load();
@@ -272,47 +278,21 @@ export default function Automations({ directories }: { directories: string[] }) 
           )}
         </button>
 
-        <div className="auto-list-section">
-          <div className="auto-list-label">Routines ({board.automations.length})</div>
-          {loading ? (
-            <p className="auto-muted">Loading…</p>
-          ) : board.automations.length === 0 ? (
-            <p className="auto-muted">No automations yet. Create one to run prompts on a schedule.</p>
-          ) : (
-            <ul className="auto-list">
-              {board.automations.map((a) => (
-                <li key={a.id} className={'auto-item' + (view === a.id ? ' is-selected' : '') + (!a.enabled ? ' is-off' : '')}>
-                  <button
-                    type="button"
-                    className="auto-item-btn"
-                    onClick={() => {
-                      setView(a.id);
-                      setDetailTab('runs');
-                    }}
-                  >
-                    <div className="auto-item-top">
-                      <StatusIcon status={a.lastStatus} />
-                      <span className="auto-item-title">{a.title}</span>
-                    </div>
-                    <div className="auto-item-meta">
-                      <span>{describeSchedule(a.schedule)}</span>
-                      <span>{a.enabled ? formatRelative(a.nextRunAt, now) : 'Paused'}</span>
-                    </div>
-                  </button>
-                  <label className="auto-switch" title={a.enabled ? 'Disable automation' : 'Enable automation'}>
-                    <input
-                      type="checkbox"
-                      role="switch"
-                      aria-label={`Toggle ${a.title}`}
-                      checked={a.enabled}
-                      onChange={() => void toggleAutomation(a)}
-                    />
-                  </label>
-                </li>
-              ))}
-            </ul>
+        <RoutineList board={board} loading={loading} selectedId={view} reload={load} toggle={toggleAutomation}>
+          {a => (
+            <button type="button" className="auto-item-btn" title={a.title}
+              onClick={() => { setView(a.id); setDetailTab('runs'); }}>
+              <div className="auto-item-top">
+                <StatusIcon status={a.lastStatus} />
+                <span className="auto-item-title">{a.title}</span>
+              </div>
+              <div className="auto-item-meta">
+                <span>{describeSchedule(a.schedule)}</span>
+                <span>{a.enabled ? formatRelative(a.nextRunAt, now) : 'Paused'}</span>
+              </div>
+            </button>
           )}
-        </div>
+        </RoutineList>
       </aside>
 
       <section className="auto-main">
@@ -598,6 +578,7 @@ export default function Automations({ directories }: { directories: string[] }) 
             </div>
             <AutomationForm
               automation={editing === 'new' ? undefined : editing}
+              groups={board.groups.filter(g => g.id !== 'ungrouped' && g.id !== 'favorites')}
               directories={directories}
               save={saveAutomation}
               cancel={() => setEditing(null)}

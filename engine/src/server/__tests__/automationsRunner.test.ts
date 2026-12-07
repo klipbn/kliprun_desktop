@@ -206,3 +206,46 @@ test('HTTP routes enforce origin checks and CRUD lifecycle', async () => {
   expect(deleted.status).toBe(200);
   expect(runner.board().automations).toHaveLength(0);
 });
+
+test('grouping and starring survive reopening without changing a routine or its schedule', async () => {
+  const { dir, state, runner } = setup();
+  const { Hono } = await import('hono');
+  const app = new Hono();
+  registerAutomations(app, runner);
+  const post = (path: string, body: unknown) => app.request('/api/automations' + path, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+  const routine = await runner.save({ ...defaultAutomationInput(), title: 'Review', prompt: 'Review', directory: dir });
+  const response = await post('/groups', { name: '  Operations  ' });
+  expect(response.status).toBe(200);
+  const group = await response.json() as { id: string };
+  expect((await post('/groups', { name: 'operations' })).status).toBe(409);
+  expect((await post('/groups', { name: 'Favorites' })).status).toBe(409);
+  expect((await post('/groups', { name: '  ' })).status).toBe(409);
+  expect((await post('/' + routine.id + '/organize', { groupId: group.id })).status).toBe(200);
+  expect((await post('/' + routine.id + '/organize', { favorite: true })).status).toBe(200);
+  expect((await post('/groups/' + group.id + '/collapse', { collapsed: true })).status).toBe(200);
+  const outline = runner.board();
+  expect(outline.groups.map(g => g.name)).toEqual(['Favorites', 'Operations', 'Ungrouped']);
+  expect(outline.groups[1].collapsed).toBe(true);
+  expect(outline.placements[routine.id]).toEqual({ groupId: group.id, favorite: true });
+  expect(runner.store.getAutomation(routine.id)).toEqual(routine);
+
+  const reopened = new AutomationStore(join(state, 'automations.sqlite3'));
+  try {
+    expect(new AutomationRunner(reopened, runner.settings).board()).toEqual(outline);
+  } finally {
+    reopened.close();
+  }
+  const create = { automation: { ...routine, id: undefined, title: 'Second' }, groupId: group.id };
+  const second = await (await post('', create)).json() as { id: string };
+  expect(runner.board().placements[second.id]).toEqual({ groupId: group.id, favorite: false });
+  expect((await post('', { ...create, groupId: 'missing' })).status).toBe(409);
+  expect(runner.board().automations).toHaveLength(2);
+  expect((await post('/' + routine.id + '/organize', { groupId: 'ungrouped' })).status).toBe(200);
+  expect(runner.board().placements[routine.id]).toEqual({ groupId: 'ungrouped', favorite: true });
+  expect((await post('/' + routine.id + '/organize', { favorite: false })).status).toBe(200);
+  expect(runner.board().placements[routine.id]?.favorite).toBeFalsy();
+  runner.remove(second.id);
+  expect(runner.board().placements[second.id]).toBeUndefined();
+});

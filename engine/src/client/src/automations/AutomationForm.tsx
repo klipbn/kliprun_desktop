@@ -8,6 +8,7 @@ import {
   type Automation,
   type AutomationInput,
   type AutomationSchedule,
+  type RoutineGroup,
 } from '@shared/automations';
 import {
   DEFAULT_EFFORTS,
@@ -27,7 +28,8 @@ type Catalog = Partial<Record<OrchestratorAgent, string[]>> & {
 type Props = {
   automation?: Automation;
   directories: string[];
-  save: (input: AutomationInput) => Promise<void>;
+  groups?: RoutineGroup[];
+  save: (input: AutomationInput, groupId?: string) => Promise<void>;
   cancel: () => void;
 };
 
@@ -56,7 +58,8 @@ function toDatetimeLocal(ms: number): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-export function AutomationForm({ automation, directories, save, cancel }: Props) {
+export function AutomationForm({ automation, directories, groups = [], save, cancel }: Props) {
+  const [groupId, setGroupId] = useState('ungrouped');
   const [v, set] = useState<AutomationInput>(() =>
     structuredClone(
       automation
@@ -162,7 +165,7 @@ export function AutomationForm({ automation, directories, save, cancel }: Props)
     setBusy(true);
     setError('');
     try {
-      await save(v);
+      await save(v, automation || groupId === 'ungrouped' ? undefined : groupId);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -204,6 +207,14 @@ export function AutomationForm({ automation, directories, save, cancel }: Props)
             onChange={(e) => patch({ title: e.target.value })}
           />
         </label>
+
+        {!automation && groups.length > 0 && <label className="auto-field">
+          Group
+          <select aria-label="Group" value={groupId} onChange={e => setGroupId(e.target.value)}>
+            <option value="ungrouped">Ungrouped</option>
+            {groups.map(g => <option key={g.id} value={g.id}>{g.name}</option>)}
+          </select>
+        </label>}
 
         <label className="auto-field">
           Prompt
