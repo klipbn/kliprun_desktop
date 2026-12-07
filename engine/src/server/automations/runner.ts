@@ -1,4 +1,4 @@
-import { mkdir, rm } from 'node:fs/promises';
+import { mkdirSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import {
   nextRunAfter,
@@ -63,6 +63,32 @@ function escapePromptLine(text: string): string {
   return text.replace(/[\r\n]+/g, ' ').trim();
 }
 
+function checkDirectory(path: string) {
+  if (realpathSync(path) !== path) throw Error(`Automation folder has moved: ${path}`);
+}
+
+function createArtifactDirectory(workspace: string, kind: 'runs' | 'launches', id: string) {
+  checkDirectory(workspace);
+  let parent = workspace;
+  for (const part of ['automations', kind]) {
+    parent = join(parent, part);
+    mkdirSync(parent, { recursive: true, mode: 0o700 });
+    checkDirectory(parent);
+  }
+  const directory = join(parent, id);
+  mkdirSync(directory, { mode: 0o700 });
+  // Only this run's files should be hidden from Git, even in a project with its own automations/.
+  atomicFile(join(directory, '.gitignore'), '*\n');
+  return directory;
+}
+
+function recordFailure(run: AutomationRun, cause: unknown) {
+  run.status = 'error';
+  run.error = cause instanceof Error ? cause.message : String(cause);
+  run.summary = run.error.slice(0, 180);
+  run.unread = true;
+}
+
 export class AutomationRunner {
   private active = new Map<string, { automationId: string; controller: AbortController }>();
   private queuedLaunches = new Map<string, AutomationLaunch>();
@@ -72,7 +98,6 @@ export class AutomationRunner {
 
   constructor(
     readonly store: AutomationStore,
-    readonly state: string,
     readonly settings: () => AgentSettingsMap,
   ) {
     // Recover any runs interrupted by an earlier crash/restart.
@@ -300,7 +325,16 @@ export class AutomationRunner {
     this.onChange();
 
     if (a.mode === 'terminal') {
-      await this.launchVisible(a, run, a.prompt, true);
+      try {
+        this.launchVisible(a, run, a.prompt, true);
+      } catch (e) {
+        recordFailure(run, e);
+        run.finishedAt = Date.now();
+        this.store.saveRun(run);
+        this.updateAutomationLast(a.id, run);
+        this.pushNotice(a, run);
+        this.onChange();
+      }
       return run;
     }
 
@@ -311,19 +345,20 @@ export class AutomationRunner {
   }
 
   private async runBackground(a: Automation, run: AutomationRun, controller: AbortController) {
-    const runDir = join(this.state, 'automations', 'runs', run.id);
+    let runDir: string | undefined;
     const timeoutMs = a.timeoutMinutes * 60_000;
     const timer = setTimeout(() => controller.abort(new Error(`Timed out after ${a.timeoutMinutes}m.`)), timeoutMs);
     let gitRoot: string | undefined;
     let before: Awaited<ReturnType<typeof snapshot>> | undefined;
     try {
       const info = await workspace(a.directory);
+      runDir = createArtifactDirectory(a.directory, 'runs', run.id);
       gitRoot = info.root;
       if (gitRoot) {
         before = await snapshot(gitRoot).catch(() => undefined);
       }
-      await mkdir(runDir, { recursive: true, mode: 0o700 });
       const prompt = a.notify === 'alert_or_error' ? a.prompt + ALERT_INSTRUCTION : a.prompt;
+      atomicFile(join(runDir, 'prompt.md'), prompt);
       const result = await this.invokeHeadless(a, prompt, runDir, timeoutMs, controller.signal);
       const output = result.text.trim();
       const isAlert = /^\s*\[ALERT\]/i.test(output);
@@ -353,26 +388,25 @@ export class AutomationRunner {
         run.status = 'stopped';
         run.summary = 'Stopped by user.';
       } else {
-        const message =
-          controller.signal.reason instanceof Error
-            ? controller.signal.reason.message
-            : e instanceof Error
-              ? e.message
-              : String(e);
-        run.status = 'error';
-        run.error = message;
-        run.summary = message.slice(0, 180);
-        run.unread = true;
+        recordFailure(run, controller.signal.reason instanceof Error ? controller.signal.reason : e);
       }
     } finally {
       clearTimeout(timer);
+      if (runDir) {
+        try {
+          checkDirectory(runDir);
+          atomicFile(join(runDir, 'report.md'), run.output || run.error || run.summary);
+          if (run.gitDiff) atomicFile(join(runDir, 'changes.diff'), run.gitDiff);
+        } catch (e) {
+          recordFailure(run, e);
+        }
+      }
       this.active.delete(run.id);
       run.finishedAt = Date.now();
       this.store.saveRun(run);
       this.updateAutomationLast(a.id, run);
       this.pushNotice(a, run);
       this.onChange();
-      await rm(runDir, { recursive: true, force: true }).catch(() => {});
     }
   }
 
@@ -389,8 +423,7 @@ export class AutomationRunner {
 
     if (a.agent === 'antigravity' || a.agent === 'opencode') {
       const promptPath = join(runDir, 'prompt.md');
-      atomicFile(promptPath, prompt);
-      const instruction = `Read and execute the instructions in ${promptPath}.`;
+      const instruction = `Read and execute the instructions in ${JSON.stringify(promptPath)}.`;
       const cli = configuredCLI(config, a.agent === 'antigravity' ? 'agy' : 'opencode');
       if (a.agent === 'antigravity') {
         const output = await command(
@@ -448,16 +481,15 @@ export class AutomationRunner {
     return { text: parsed.text, sessionId: parsed.sessionId };
   }
 
-  private async launchVisible(
+  private launchVisible(
     a: Automation,
     run: AutomationRun,
     promptText: string,
     foreground: boolean,
     resumeSessionId?: string,
-  ): Promise<AutomationLaunch> {
+  ): AutomationLaunch {
     const launchId = crypto.randomUUID();
-    const launchDir = join(this.state, 'automations', 'launches', launchId);
-    await mkdir(launchDir, { recursive: true, mode: 0o700 });
+    const launchDir = createArtifactDirectory(a.directory, 'launches', launchId);
     const promptFile = join(launchDir, 'prompt.md');
     atomicFile(promptFile, promptText);
 
@@ -466,8 +498,8 @@ export class AutomationRunner {
     const model = a.model || config.model;
     const { args, extra } = effortArguments(a.agent, a.effort, config.arguments ?? []);
     const message = resumeSessionId
-      ? 'Continue from the automation run. Read ' + promptFile + ' for context.'
-      : 'Read ' + promptFile + ' and follow the instructions.';
+      ? 'Continue from the automation run. Read ' + JSON.stringify(promptFile) + ' for context.'
+      : 'Read ' + JSON.stringify(promptFile) + ' and follow the instructions.';
 
     let argv: string[];
     if (a.agent === 'opencode') {
@@ -484,10 +516,8 @@ export class AutomationRunner {
       const cli = configuredCLI(config, 'agy');
       argv = [cli, ...(model ? ['--model', model] : []), '--prompt-interactive', message];
     } else {
-      const noopHook = join(launchDir, 'noop.sh');
-      atomicFile(noopHook, '#!/bin/sh\nexit 0\n', 0o700);
       const rawId = resumeSessionId?.replace(/^(?:claude|codex):/, '') || crypto.randomUUID();
-      argv = visibleArguments(a.agent, model, { ...config, arguments: [] }, noopHook, rawId);
+      argv = visibleArguments(a.agent, model, { ...config, arguments: [] }, '/usr/bin/true', rawId);
       argv.splice(1, 0, ...args);
       argv.push(...extra);
       if (a.agent === 'codex' && resumeSessionId) argv.push('resume', rawId);

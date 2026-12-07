@@ -134,7 +134,7 @@ orchestrator.lastAgentResponse = async attempt => {
 };
 registerOrchestrator(app, orchestrator);
 const automationStore = new AutomationStore(join(workflowState, 'automations.sqlite3'));
-const automations = new AutomationRunner(automationStore, workflowState, agentSettings);
+const automations = new AutomationRunner(automationStore, agentSettings);
 registerAutomations(app, automations);
 automations.startScheduler(15_000);
 let ticking = false;
